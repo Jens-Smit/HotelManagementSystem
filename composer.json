@@ -1,9 +1,9 @@
 {
-  "name": "symfony/website-skeleton",
+  "name": "jenssmit/hotel-management-system",
   "version": "1.0.3", 
   "type": "project",
   "license": "Apache-2.0",
-  "description": "A skeleton to start a new Symfony website",
+  "description": "Hotel Property Management System (PMS) with real-time iCal synchronization (Booking.com, FeWo-direkt/HomeAway), REST API, automated availability management, and JWT authentication. Built with Symfony.",
   "minimum-stability": "stable",
   "prefer-stable": true,
   "require": {
