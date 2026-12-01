@@ -2,7 +2,7 @@
   "name": "symfony/website-skeleton",
   "version": "1.0.3", 
   "type": "project",
-  "license": "proprietary",
+  "license": "Apache-2.0",
   "description": "A skeleton to start a new Symfony website",
   "minimum-stability": "stable",
   "prefer-stable": true,
