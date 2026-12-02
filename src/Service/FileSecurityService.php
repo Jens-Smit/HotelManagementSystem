@@ -181,7 +181,7 @@ class FileSecurityService
         if ($handle) {
             for ($i = 0; $i < 3; $i++) {
                 fseek($handle, 0);
-                fwrite($handle, bin2hex(random_bytes($size / 2)), $size);
+                fwrite($handle, bin2hex(random_bytes(intdiv($size, 2))), $size);
             }
             fclose($handle);
         }

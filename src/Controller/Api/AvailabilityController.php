@@ -6,7 +6,7 @@ namespace App\Controller\Api;
 use App\Entity\Room;
 use App\Repository\RoomRepository;
 use App\Service\AvailabilityService;
-use Nelmio\ApiDocBundle\Annotation\Model;
+use Nelmio\ApiDocBundle\Attribute\Model;
 use OpenApi\Attributes as OA;
 use OpenApi\Attributes\AdditionalProperties;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -108,7 +108,7 @@ class AvailabilityController extends AbstractController
             ]
         )
     )]
-    #[Route('/rooms/{id}/availability', methods: ['GET'])]
+    #[Route('/rooms/{id}/availability', methods: ['GET'], requirements: ['id' => '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'])]
     public function checkAvailability(string $id, Request $request): JsonResponse
     {
         // 1. Find room
@@ -165,7 +165,7 @@ class AvailabilityController extends AbstractController
             $nights = $startDate->diff($endDate)->days;
             $basePrice = $room->getBasePrice();
             $result['price_per_night'] = $basePrice;
-            $result['total_price'] = $basePrice * (int) $nights;
+            $result['total_price'] = (float) $basePrice * (int) $nights;
             $result['nights'] = $nights;
         }
 
