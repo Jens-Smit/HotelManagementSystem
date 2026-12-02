@@ -8,7 +8,7 @@ use App\Entity\Booking;
 use App\Service\BookingService;
 use App\Repository\BookingRepository;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
-use Nelmio\ApiDocBundle\Annotation\Model;
+use Nelmio\ApiDocBundle\Attribute\Model;
 use OpenApi\Attributes as OA;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;

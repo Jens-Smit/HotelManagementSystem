@@ -6,7 +6,7 @@ namespace App\Controller\Api;
 use App\Entity\Room;
 use App\Repository\RoomRepository;
 use App\Service\AvailabilityService;
-use Nelmio\ApiDocBundle\Annotation\Model;
+use Nelmio\ApiDocBundle\Attribute\Model;
 use OpenApi\Attributes as OA;
 use OpenApi\Attributes\AdditionalProperties;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;

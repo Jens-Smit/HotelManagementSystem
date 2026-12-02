@@ -19,7 +19,7 @@ use Symfony\Component\Routing\Attribute\Route; // Nutzt den Attribute-Namespace
 use Symfony\Component\Serializer\SerializerInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
-// use Nelmio\ApiDocBundle\Annotation\Model; // Nicht mehr benötigt, da durch OA\JsonContent(ref: Post::class) ersetzt
+// use Nelmio\ApiDocBundle\Attribute\Model; // Nicht mehr benötigt, da durch OA\JsonContent(ref: Post::class) ersetzt
 
 class PostController extends AbstractController
 {
