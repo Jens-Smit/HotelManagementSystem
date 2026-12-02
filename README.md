@@ -216,4 +216,4 @@ For issues or questions:
 
 ## License
 
-Dieses Projekt ist unter CC BY-NC-ND 4.0 lizenziert. Kommerzielle Nutzung ist untersagt. Für kommerzielle Lizenzen kontaktieren Sie bitte info@jenssmit.de.
+Dieses Projekt ist unter der Apache License 2.0 lizenziert. Details siehe [LICENSE](LICENSE).
