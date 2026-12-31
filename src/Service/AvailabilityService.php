@@ -12,6 +12,7 @@ class AvailabilityService
     public function __construct(
         private BookingRepository $bookingRepository,
         private ICalSyncService $icalSyncService,
+        private SettingsService $settingsService,
         private LoggerInterface $logger,
     ) {}
 
@@ -56,51 +57,39 @@ class AvailabilityService
 
         // 2. Real-time iCal check (if requested)
         if ($realTimeCheck) {
-            if ($room->getIcalUrlBooking()) {
-                try {
-                    $bookingComAvailable = $this->icalSyncService->checkAvailability(
-                        $room->getIcalUrlBooking(),
-                        $start,
-                        $end
-                    );
+            $channels = [
+                ['url' => $room->getIcalUrlBooking(), 'key' => 'booking_com', 'check' => 'booking_com_ical', 'failed' => 'booking_com_ical_failed', 'conflict' => 'booking_com_reservation', 'label' => 'Booking.com'],
+                ['url' => $room->getIcalUrlHomeaway(), 'key' => 'homeaway', 'check' => 'homeaway_ical', 'failed' => 'homeaway_ical_failed', 'conflict' => 'homeaway_reservation', 'label' => 'HomeAway'],
+                ['url' => $room->getIcalUrlGoogle(), 'key' => 'google', 'check' => 'google_ical', 'failed' => 'google_ical_failed', 'conflict' => 'google_reservation', 'label' => 'Google Kalender'],
+            ];
 
-                    $result['checks_performed'][] = 'booking_com_ical';
-
-                    if (!$bookingComAvailable) {
-                        $result['available'] = false;
-                        $result['conflict_reason'] = 'booking_com_reservation';
-                        return $result;
-                    }
-                } catch (\Exception $e) {
-                    $this->logger->error('Booking.com availability check failed', [
-                        'room_id' => $room->getId(),
-                        'error' => $e->getMessage(),
-                    ]);
-                    $result['checks_performed'][] = 'booking_com_ical_failed';
+            foreach ($channels as $channel) {
+                if (!$channel['url']) {
+                    continue;
                 }
-            }
 
-            if ($room->getIcalUrlHomeaway()) {
                 try {
-                    $homeawayAvailable = $this->icalSyncService->checkAvailability(
-                        $room->getIcalUrlHomeaway(),
-                        $start,
-                        $end
-                    );
+                    $available = $this->icalSyncService->checkAvailability($channel['url'], $start, $end);
 
-                    $result['checks_performed'][] = 'homeaway_ical';
+                    $result['checks_performed'][] = $channel['check'];
 
-                    if (!$homeawayAvailable) {
+                    if (!$available) {
                         $result['available'] = false;
-                        $result['conflict_reason'] = 'homeaway_reservation';
+                        $result['conflict_reason'] = $channel['conflict'];
                         return $result;
                     }
                 } catch (\Exception $e) {
-                    $this->logger->error('HomeAway availability check failed', [
-                        'room_id' => $room->getId(),
+                    $this->logger->error(sprintf('%s availability check failed', $channel['label']), [
+                        'room_id' => $room->getId()?->toRfc4122(),
                         'error' => $e->getMessage(),
                     ]);
-                    $result['checks_performed'][] = 'homeaway_ical_failed';
+                    $result['checks_performed'][] = $channel['failed'];
+
+                    if ($this->settingsService->getBookingFailStrategy() === 'closed') {
+                        $result['available'] = false;
+                        $result['conflict_reason'] = 'check_failed';
+                        return $result;
+                    }
                 }
             }
         }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\DTO\Request;
 
 use Symfony\Component\Validator\Constraints as Assert;
+use Symfony\Component\Validator\Context\ExecutionContextInterface;
 
 class CreateBookingRequest
 {
@@ -42,4 +43,30 @@ class CreateBookingRequest
         message: 'Invalid phone number format'
     )]
     public ?string $guestPhone = null;
+
+    #[Assert\Range(
+        min: 1,
+        max: 20,
+        notInRangeMessage: 'Guest count must be between {{ min }} and {{ max }}'
+    )]
+    public ?int $guestCount = null;
+
+    #[Assert\PositiveOrZero]
+    public ?int $extraBeds = null;
+
+    /** @var array<string> */
+    #[Assert\All([new Assert\Uuid(message: 'Invalid service ID format')])]
+    public array $serviceIds = [];
+
+    #[Assert\Callback]
+    public function validateNotInPast(ExecutionContextInterface $context): void
+    {
+        $today = (new \DateTimeImmutable('today', new \DateTimeZone('Europe/Berlin')))->format('Y-m-d');
+
+        if (isset($this->startDate) && $this->startDate !== '' && $this->startDate < $today) {
+            $context->buildViolation('Das Anreisedatum darf nicht in der Vergangenheit liegen.')
+                ->atPath('startDate')
+                ->addViolation();
+        }
+    }
 }

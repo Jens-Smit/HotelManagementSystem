@@ -42,6 +42,20 @@ class RoomRepository extends ServiceEntityRepository
     //    }
 
     /**
+     * Aktive Zimmer mit mindestens einem externen iCal-Feed.
+     *
+     * @return Room[]
+     */
+    public function findActiveWithAnyCalendarUrl(): array
+    {
+        return $this->createQueryBuilder('r')
+            ->andWhere('r.isActive = true')
+            ->andWhere('r.icalUrlBooking IS NOT NULL OR r.icalUrlHomeaway IS NOT NULL OR r.icalUrlGoogle IS NOT NULL')
+            ->getQuery()
+            ->getResult();
+    }
+
+    /**
      * Find available rooms by capacity
      * @return Room[]
      */
@@ -51,10 +65,10 @@ class RoomRepository extends ServiceEntityRepository
         \DateTimeInterface $end,
         int $limit = 10
     ): array {
-        // Find rooms not in conflicting bookings
+        // Find rooms not in conflicting bookings; Aufbettungen erhöhen die Kapazität
         $qb = $this->createQueryBuilder('r')
             ->where('r.isActive = :active')
-            ->andWhere('r.capacity >= :capacity')
+            ->andWhere('(r.capacity + COALESCE(r.extraBeds, 0)) >= :capacity')
             ->andWhere('r.id NOT IN (
                 SELECT IDENTITY(b.room)
                 FROM App\Entity\Booking b

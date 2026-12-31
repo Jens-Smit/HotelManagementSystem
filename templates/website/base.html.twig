@@ -1,0 +1,28 @@
+{% extends 'base.html.twig' %}
+
+{# Öffentliche Website-Seiten sind indexierbar; Admin-/Auth-Bereiche erben noindex aus base.html.twig #}
+{% block robots %}index, follow{% endblock %}
+
+{% block seo %}
+    {% set _route_name = app.request.attributes.get('_route') %}
+    {% if _route_name %}<link rel="canonical" href="{{ url(_route_name) }}">{% endif %}
+    <meta name="theme-color" content="#1B365D">
+{% endblock %}
+
+{% block stylesheets %}
+    {# Schriften werden lokal geladen (keine Google-Fonts-Anbindung, DSGVO-konform) #}
+    <link rel="stylesheet" href="{{ asset('styles/tailwind.css') }}">
+    {{ parent() }}
+{% endblock %}
+
+{% block body_class %}font-sans antialiased selection:bg-terracotta/20 selection:text-coastal{% endblock %}
+
+{% block body %}
+    {% block nav %}{% include 'website/_nav.html.twig' %}{% endblock %}
+
+    <main>
+        {% block content %}{% endblock %}
+    </main>
+
+    {% include 'website/_footer.html.twig' %}
+{% endblock %}

@@ -1,0 +1,9 @@
+{
+  "private": true,
+  "scripts": {
+    "build:css": "tailwindcss -c tailwind.config.cjs -i ./assets/styles/tailwind.input.css -o ./assets/styles/tailwind.css --minify && tailwindcss -c website/tailwind.config.cjs -i ./website/tailwind.input.css -o ./website/tailwind.css --minify"
+  },
+  "devDependencies": {
+    "tailwindcss": "3.4.17"
+  }
+}

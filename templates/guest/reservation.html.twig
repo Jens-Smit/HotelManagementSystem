@@ -1,0 +1,36 @@
+{% extends 'website/base.html.twig' %}
+
+{% block title %}Ihre Reservierung | Altstadtferienwohnung Stralsund{% endblock %}
+
+{% block content %}
+    <section class="min-h-screen pt-28 pb-20 px-4 sm:px-6 lg:px-10 bg-sand" data-controller="guest-area">
+        <div class="max-w-4xl mx-auto">
+            <div class="text-center mb-10">
+                <span class="text-xs uppercase tracking-[0.22em] text-olive font-semibold">Gäste-Bereich</span>
+                <h1 class="font-serif text-3xl sm:text-4xl text-coastal mt-3">Ihre Reservierung</h1>
+                <p data-guest-area-target="userInfo" class="text-coastal-light text-sm mt-2">Zugang wird geprüft...</p>
+            </div>
+
+            <div data-guest-area-target="error" class="hidden p-6 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-sm font-medium"></div>
+            <div data-guest-area-target="loading" class="text-center py-16">
+                <span class="loading-spinner !border-coastal/30 !border-t-coastal"></span>
+            </div>
+
+            <div data-guest-area-target="bookings" class="space-y-8"></div>
+        </div>
+
+        <div data-guest-area-target="cancelModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-coastal/50 px-4">
+            <div class="bg-white rounded-3xl shadow-xl border border-sand-warm w-full max-w-lg p-8">
+                <h2 class="font-serif text-2xl text-coastal mb-4">Stornierung bestätigen</h2>
+                <div data-guest-area-target="cancelConditions" class="text-sm text-coastal space-y-3 mb-6"></div>
+                <div data-guest-area-target="cancelError" class="hidden mb-4 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm font-medium"></div>
+                <div class="flex flex-col sm:flex-row gap-3">
+                    <button type="button" data-action="guest-area#closeCancelModal"
+                            class="flex-1 bg-sand hover:bg-sand-warm text-coastal font-medium text-sm px-6 py-3 rounded-full transition">Abbrechen</button>
+                    <button type="button" data-action="guest-area#confirmCancel"
+                            class="flex-1 bg-red-600 hover:bg-red-700 text-white font-medium text-sm px-6 py-4 rounded-full shadow-md transition">Stornierung verbindlich bestätigen</button>
+                </div>
+            </div>
+        </div>
+    </section>
+{% endblock %}

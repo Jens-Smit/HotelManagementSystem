@@ -17,14 +17,18 @@ class AvailabilityServiceTest extends TestCase
     private BookingRepository&MockObject $bookingRepository;
     private ICalSyncService&MockObject $icalSyncService;
     private AvailabilityService $service;
+    private \App\Service\SettingsService&MockObject $settingsService;
 
     protected function setUp(): void
     {
         $this->bookingRepository = $this->createMock(BookingRepository::class);
         $this->icalSyncService = $this->createMock(ICalSyncService::class);
+        $this->settingsService = $this->createMock(\App\Service\SettingsService::class);
+        $this->settingsService->method('getBookingFailStrategy')->willReturn('open');
         $this->service = new AvailabilityService(
             $this->bookingRepository,
             $this->icalSyncService,
+            $this->settingsService,
             new NullLogger()
         );
     }

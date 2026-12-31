@@ -1246,11 +1246,12 @@ class RoomControllerTest extends WebTestCase
    chmod -R 775 /var/www/hotel-management-system/var
    ```
 
-7. **Cron-Jobs einrichten**:
+7. **Cron-Jobs einrichten (optional)** – Kalender-Abgleich, Anzahlungen und
+   Token-Bereinigung laufen automatisch nach HTTP-Requests:
    ```bash
    crontab -e
    ```
-   - Fügen Sie die folgende Zeile hinzu:
+   - Nur bei sehr wenig Traffic zusätzlich:
      ```
      */15 * * * * cd /var/www/hotel-management-system && php bin/console app:sync-calendars >> /var/log/pms-sync.log 2>&1
      ```
@@ -2003,11 +2004,12 @@ feat(booking): Add cancellation reason field
 
 ### Wie richte ich die Kalendersynchronisation ein?
 1. Fügen Sie die iCal-URLs für Booking.com und HomeAway zu den Zimmern hinzu.
-2. Richten Sie den Cron-Job ein:
+2. Der Abgleich läuft automatisch nach HTTP-Requests – ein Cron-Job ist nur bei
+   sehr wenig Traffic nötig:
    ```bash
    crontab -e
    ```
-   - Fügen Sie die folgende Zeile hinzu:
+   - Optional:
      ```
      */15 * * * * cd /pfad/zur/anwendung && php bin/console app:sync-calendars >> /var/log/pms-sync.log 2>&1
      ```

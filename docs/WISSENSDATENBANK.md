@@ -47,8 +47,9 @@ Kern-Services:
 - `src/Service/AvailabilityService.php` – Verfügbarkeit (Datenbank + iCal).
 - `src/Service/ICalSyncService.php` – iCal-Import (`syncRoomCalendar`),
   Echtzeitprüfung (`checkAvailability`), Gastnamen-Extraktion.
-- `src/Command/SyncCalendarsCommand.php` – Cron-Job `app:sync-calendars`
-  (empfohlen: alle 15 Minuten).
+- `src/Command/SyncCalendarsCommand.php` – Command `app:sync-calendars`
+  (optionaler Cron; der Abgleich läuft automatisch nach HTTP-Requests über
+  `src/EventSubscriber/CalendarSyncSubscriber.php`).
 
 ---
 
@@ -65,8 +66,10 @@ Kern-Services:
 3. **Optimistic Locking** – `#[ORM\Version]` auf `Booking::$version`;
    parallele Schreibzugriffe lösen `OptimisticLockException` →
    `CONCURRENT_MODIFICATION`.
-4. **Periodischer Sync** – Cron importiert externe Buchungen (Deduplizierung
-   über `external_id` + `source`).
+4. **Periodischer Sync** – Der Hintergrund-Abgleich (nach HTTP-Requests,
+   `CalendarSyncSubscriber`) importiert externe Buchungen (Deduplizierung
+   über `external_id` + `source`, Umbuchungen und Stornos werden nachgezogen
+   bzw. freigegeben).
 5. **DB-Constraints** – Unique-Index `(room_id, start_date, end_date,
    status)` plus Datums-Index für schnelle Konfliktabfragen.
 
@@ -162,16 +165,27 @@ cp .env.example .env.local        # DATABASE_URL etc. anpassen
 php bin/console doctrine:migrations:migrate
 php bin/console lexik:jwt:generate-keypair
 
-# Cron (alle 15 Minuten)
+# Optionaler Cron (alle 15 Minuten, bei sehr wenig Traffic)
 */15 * * * * cd /pfad/zum/projekt && php bin/console app:sync-calendars
 ```
 
 Gesundheit prüfen: `GET /health` · Sync-Status: Spalten
 `rooms.last_sync_booking` / `rooms.last_sync_homeaway`.
 
-Fehlverhalten bei iCal-Ausfällen: aktuell **fail-open** (Buchung wird nicht
-blockiert, Fehler wird geloggt). Über `BOOKING_FAIL_STRATEGY=closed` ist eine
-strikte Variante dokumentiert (siehe [pms_architecture.md](pms_architecture.md)).
+Fehlverhalten bei iCal-Ausfällen: wird über `BOOKING_FAIL_STRATEGY`
+gesteuert. `closed` (Produktionsempfehlung) lehnt Buchungen bei
+Prüffehlern ab (409/503 mit `EXTERNAL_CHECK_FAILED`), `open` lässt sie
+mit Log-Eintrag zu. Die Verfügbarkeits-API meldet bei `closed` und
+Prüffehler `available: false` mit `conflict_reason: check_failed`.
+Der reguläre Sync (Import) bleibt unabhängig davon fehlertolerant
+(Fehler landet in `last_sync_error_*`).
+
+### Log-Richtlinie (DSGVO-Datenminimierung)
+
+Personenbezogene Daten von Gästen (E-Mail, Name, Telefonnummer) werden in
+Anwendungslogs **pseudonymisiert** (`App\Support\PiiMask`: lokale Teil
+maskiert + deterministische Kurz-ID). Neue Log-Kontexte dürfen keine
+Klartext-PII enthalten.
 
 ---
 
@@ -197,7 +211,7 @@ strikte Variante dokumentiert (siehe [pms_architecture.md](pms_architecture.md))
     `findConflicts` erkannt (nicht via Constraint)
   - Optimistic Locking verhindert verlorene Updates bei parallelen Änderungen
 - `tests/Integration/ICalEndToEndTest.php` – komplette Kette:
-  Cron-Import einer Portalbuchung → Verfügbarkeits-API meldet belegt →
+  Import einer Portalbuchung → Verfügbarkeits-API meldet belegt →
   überlappende Direktbuchung wird mit 409 abgelehnt → angrenzende Buchung
   (Check-out = Check-in) wird akzeptiert.
 
@@ -212,10 +226,25 @@ Fall wird seit dem Fix (Nr. 18) mit HTTP 409 sauber gemeldet statt mit 500.
 (`guestName`, `startDate`). Konsolidierung (NameConverter) ist als
 Roadmap-Punkt notiert.
 
-## 8. Bekannte Grenzen / Roadmap
+## 8. Admin-Bereich 2.0 (Stand 28.12.2026)
 
-- E-Mail-Bestätigung bei Buchungen ist als TODO im `BookingService`
-  vermerkt (Event-Dispatch vorbereitet).
+Der Admin-Bereich (`/admin`) ist die vollwertige Betriebsoberfläche:
+
+- **Wohnungs-CRUD**: `POST /api/admin/rooms` (Slug automatisch, Kollision → Validierungsfehler), `PATCH` um `description, amenities, features, sizeSqm, floor` und die iCal-Felder erweitert. Deaktivierte Wohnungen bleiben im Admin sichtbar, sind aber nicht buchbar.
+- **Galerie**: `POST/PUT/DELETE /api/admin/rooms/{id}/images` – Upload (jpg/png/webp, MAX_FILE_SIZE, MIME-Sniffing über `FileSecurityService`), Speicherung unter `UPLOAD_DIRECTORY/rooms/<slug>/`, GD-Thumbnails, physisches Löschen; externe Bild-URLs bleiben funktionsfähig.
+- **Saisonzeiten** (`SeasonPrice`): je Wohnung ein Zeitraum mit Preis/Nacht und optionaler Endreinigung. Überlappungen werden serverseitig abgewiesen; `PricingService` ermittelt den Preis je Übernachtungstag, `basePrice` ist Fallback. Saison-Ende = letzter Übernachtungstag, Abreisetag zählt nicht.
+- **Personenzahl** (`Booking.guestCount`, 1–Kapazität) in der öffentlichen Buchungs-API (`guest_count`, abwärtskompatibel optional) und im Admin sichtbar.
+- **Manuelle Buchung/Blockierung**: `POST /api/admin/bookings` (source `manual`, Status inkl. `blocked`), `PATCH /api/admin/bookings/{id}` mit Overbooking-Prüfung und Preisneuberechnung.
+- **Kalender**: `GET /api/admin/bookings/calendar?from=&to=` – Buchungen je Wohnung, die den Zeitraum berühren, auf den Range begrenzt; Wochen-/Monatsansicht im Frontend (`booking-calendar` Stimulus).
+- **Kanäle**: Booking.com, FeWo-direkt/HomeAway und neu **Google Kalender** (private iCal-Adresse, `icalUrlGoogle`). `ICalSyncService` verarbeitet `STATUS:CANCELLED` (existing Buchungen werden storniert) und speichert je Kanal letzten Sync + Fehlermeldung. URL-Validierung: nur `https`, Auflösung auf öffentliche IPs (kein SSRF). Button „Jetzt synchronisieren" je Wohnung.
+- **Betriebseinstellungen** (`Setting`, key/value): Whitelist `ICAL_FETCH_TIMEOUT`, `BOOKING_FAIL_STRATEGY`, `MAX_FILE_SIZE` über `GET/PUT /api/admin/settings`; DB-Wert überschreibt Env/Code-Default. `BOOKING_FAIL_STRATEGY=closed` lehnt Buchungen bei iCal-Fehlern ab, `open` loggt und lässt sie zu. E-Mail-Settings und Infrastruktur-Secrets bleiben bewusst Env-only. Änderungen werden über `AuditLoggerService` protokolliert und sind sofort wirksam (kein Cache der Werte).
+
+## 9. Bekannte Grenzen / Roadmap
+
+- ~~E-Mail-Bestätigung bei Buchungen~~: umgesetzt – neue Web-Buchungen ohne
+  Anzahlungspflicht erhalten automatisch eine Buchungsbestätigung per
+  E-Mail (Vorlage `email_booking_confirmation`, im Admin-Bereich pflegbar).
+  Bei aktiver Anzahlung gilt weiterhin die Anforderungs-E-Mail.
 - Wiederkehrende iCal-Serientermine werden nicht expandiert (in
   Portal-Feeds üblicherweise nicht relevant).
 - Frontend/Dashboard liegt außerhalb dieses Repos (API-first).

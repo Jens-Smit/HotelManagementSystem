@@ -1,0 +1,73 @@
+/* Mediterranes Design-System der FeWo-Website */
+
+.nav-scrolled {
+    background-color: rgba(250, 247, 242, 0.92);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    box-shadow: 0 4px 24px rgba(31, 42, 48, 0.06);
+    border-bottom: 1px solid rgba(196, 109, 78, 0.14);
+}
+
+.carousel-track {
+    display: flex;
+    transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: transform;
+}
+
+@keyframes fadeInUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+.fade-in-up {
+    animation: fadeInUp 0.7s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+input[type="date"]::-webkit-calendar-picker-indicator {
+    cursor: pointer;
+    opacity: 0.65;
+    transition: opacity 0.2s;
+}
+input[type="date"]::-webkit-calendar-picker-indicator:hover {
+    opacity: 1;
+}
+
+.loading-spinner {
+    display: inline-block;
+    width: 1.25rem;
+    height: 1.25rem;
+    border: 2px solid rgba(255, 255, 255, 0.3);
+    border-radius: 50%;
+    border-top-color: #fff;
+    animation: spin 0.8s linear infinite;
+}
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+
+/* ---- Hilfe-Tutorial (Admin-Nachbildung) ---- */
+.help-demo {
+    pointer-events: none;
+    user-select: none;
+}
+
+.help-highlight {
+    position: relative;
+    z-index: 30;
+    animation: helpPulse 1.4s ease-in-out infinite;
+    box-shadow: 0 0 0 3px #C46D4E, 0 0 0 10px rgba(196, 109, 78, 0.18);
+    border-radius: 0.75rem;
+}
+
+.help-bubble {
+    animation: helpBubbleIn 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes helpPulse {
+    0%, 100% { box-shadow: 0 0 0 3px #C46D4E, 0 0 0 10px rgba(196, 109, 78, 0.18); }
+    50% { box-shadow: 0 0 0 5px #C46D4E, 0 0 0 18px rgba(196, 109, 78, 0.30); }
+}
+
+@keyframes helpBubbleIn {
+    from { opacity: 0; transform: translateX(-50%) translateY(1.5rem); }
+    to { opacity: 1; transform: translateX(-50%) translateY(0); }
+}

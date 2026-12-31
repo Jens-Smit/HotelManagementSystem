@@ -1,0 +1,67 @@
+{% extends 'website/base.html.twig' %}
+
+{% block title %}Anmelden | Altstadtferienwohnung Stralsund{% endblock %}
+
+{% block content %}
+    <section class="min-h-screen flex items-center justify-center px-4 sm:px-6 pt-28 pb-16 bg-sand">
+        <div class="w-full max-w-md">
+            <div class="bg-white rounded-3xl shadow-xl border border-sand-warm p-8 sm:p-10">
+                <div class="text-center mb-8">
+                    <span class="text-xs uppercase tracking-[0.22em] text-olive font-semibold">Willkommen zurück</span>
+                    <h1 class="font-serif text-3xl sm:text-4xl text-coastal mt-3">Anmelden</h1>
+                    <p class="text-coastal-light text-sm mt-2">Geben Sie zunächst Ihre E-Mail-Adresse ein.</p>
+                    <p class="text-coastal-light text-sm mt-1">Administratoren geben danach zusätzlich ihr Passwort ein. Gäste erhalten automatisch einen Zugangslink per E-Mail.</p>
+                </div>
+
+                {% if app.request.query.get('registered') %}
+                    <div class="mb-6 p-4 rounded-xl bg-olive/10 border border-olive/30 text-olive text-sm font-medium">
+                        Registrierung erfolgreich! Sie können sich jetzt anmelden.
+                    </div>
+                {% endif %}
+
+                <div data-auth-form-target="info" class="hidden mb-6 p-4 rounded-xl bg-olive/10 border border-olive/30 text-olive text-sm font-medium"></div>
+
+                <form data-controller="auth-form"
+                      data-auth-form-mode-value="login"
+                      data-auth-form-redirect-value="/admin"
+                      data-action="submit->auth-form#submit"
+                      class="space-y-5"
+                      novalidate>
+                    <div>
+                        <label for="login-email" class="block text-xs uppercase tracking-wider text-coastal font-semibold mb-2">E-Mail-Adresse *</label>
+                        <input type="email" id="login-email" name="email" required autocomplete="email" placeholder="anna.bergmann@beispiel.de"
+                               data-auth-form-target="email"
+                               class="w-full px-4 py-3.5 rounded-xl bg-sand border border-sand-warm text-coastal text-sm focus:outline-none focus:ring-2 focus:ring-terracotta/40 focus:border-terracotta transition">
+                    </div>
+
+                    <div data-auth-form-target="passwordGroup" class="hidden space-y-5">
+                        <div>
+                            <label for="login-password" class="block text-xs uppercase tracking-wider text-coastal font-semibold mb-2">Passwort *</label>
+                            <input type="password" id="login-password" name="password" autocomplete="current-password" placeholder="••••••••"
+                                   class="w-full px-4 py-3.5 rounded-xl bg-sand border border-sand-warm text-coastal text-sm focus:outline-none focus:ring-2 focus:ring-terracotta/40 focus:border-terracotta transition">
+                        </div>
+                        <div class="text-right">
+                            <a href="{{ path('website_forgot_password') }}" class="text-sm text-terracotta font-medium hover:text-terracotta-dark transition-colors">Passwort vergessen?</a>
+                        </div>
+                    </div>
+
+                    <div data-auth-form-target="error" class="hidden p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm font-medium"></div>
+
+                    <button type="submit" data-auth-form-target="submit"
+                            class="w-full bg-terracotta hover:bg-terracotta-dark text-white font-medium text-sm px-8 py-4 rounded-full shadow-md hover:shadow-lg transition-all duration-300 flex items-center justify-center gap-2">
+                        Weiter
+                    </button>
+                </form>
+
+                <p class="text-center text-sm text-coastal-light mt-6">
+                    Noch kein Konto?
+                    <a href="{{ path('website_register') }}" class="text-terracotta font-medium hover:text-terracotta-dark transition-colors">Jetzt registrieren</a>
+                </p>
+            </div>
+
+            <p class="text-center mt-6">
+                <a href="{{ path('website_home') }}" class="text-sm text-coastal-light hover:text-terracotta transition-colors">← Zurück zur Startseite</a>
+            </p>
+        </div>
+    </section>
+{% endblock %}

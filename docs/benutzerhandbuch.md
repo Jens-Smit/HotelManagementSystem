@@ -142,8 +142,8 @@ DELETE /api/bookings/{booking_hash}
 | Quelle | Entstehung |
 |---|---|
 | `website` | Direktbuchung über die eigene Website-API |
-| `booking_com` | Automatischer iCal-Import (Cron `app:sync-calendars`) |
-| `homeaway` | Automatischer iCal-Import (Cron `app:sync-calendars`) |
+| `booking_com` | Automatischer iCal-Import (Hintergrund-Sync nach HTTP-Requests) |
+| `homeaway` | Automatischer iCal-Import (Hintergrund-Sync nach HTTP-Requests) |
 
 ---
 
@@ -159,7 +159,10 @@ Die URLs erhalten Sie im jeweiligen Portal:
 
 ### Automatische Synchronisation
 
-Der Cron-Job läuft empfohlen **alle 15 Minuten**:
+Der Abgleich läuft **ohne Cron-Job** automatisch nach HTTP-Requests (auch beim
+Abruf des iCal-Exports): pro Lauf wird das am längsten nicht abgeglichene Zimmer
+synchronisiert, höchstens alle 15 Minuten, mit Sperre gegen Parallelläufe.
+Bei sehr wenig Traffic kann der Command zusätzlich als Cron laufen (z.B. alle 15 Minuten):
 
 ```
 */15 * * * * cd /pfad/zum/projekt && php bin/console app:sync-calendars >> /var/log/pms-sync.log 2>&1
@@ -170,7 +173,12 @@ Pro Lauf gilt:
 - Kürzlich (< 15 Min.) synchronisierte Zimmer werden übersprungen
   (`--force` erzwingt den Sync)
 - Neue Portalbuchungen werden importiert und per `external_id` dedupliziert
-- Stornierte Events (`STATUS:CANCELLED`) werden ignoriert
+- Umbuchungen im Portal (geänderte Daten, gleiche UID) werden auf der lokalen
+  Buchung automatisch nachgezogen
+- Stornierte Events (`STATUS:CANCELLED`) werden als storniert übernommen;
+  verschwundene Events geben die Buchung ebenfalls frei
+- Überlappende Importe werden als Konflikt-Warnung geloggt, blockieren die
+  Termine aber weiterhin
 - Fehlerhafte Feeds werden geloggt und übersprungen – der Sync bricht nicht ab
 
 ### Manuelle Synchronisation
@@ -215,12 +223,51 @@ und der Sync beim nächsten Lauf wiederholt.
 **Kann derselbe Zeitraum nach Storno neu gebucht werden?**
 Ja. Stornierte Buchungen fließen nicht in die Konfliktprüfung ein.
 
-**Wie sehe ich, ob der Cron läuft?**
-`/health` prüft die Datenbank; die Sync-Zeitstempel pro Zimmer und die Logdatei
-(`/var/log/pms-sync.log`) zeigen den letzten Lauf.
+**Wie sehe ich, ob der Abgleich läuft?**
+`/health` prüft die Datenbank; die Sync-Zeitstempel pro Zimmer (Admin-Bereich)
+zeigen den letzten Lauf. Ohne Cron-Job läuft der Abgleich automatisch mit dem
+regulären Website-Traffic – bei sehr wenig Traffic sorgt der optionale Cron-Job
+für zusätzliche Läufe.
 
 ---
 
 Siehe auch: [API-Dokumentation](api_dokumentation.md) ·
 [Installation](installationsanleitung.md) ·
 [Wissensdatenbank](WISSENSDATENBANK.md)
+
+## Sprachausgabe der Hilfe-Touren (TTS)
+
+Die Hilfe-Seite liest jeden Tour-Schritt optional vor. Dafür gibt es zwei Stufen:
+
+1. **Vorgenerierte Studio-Audios (empfohlen):** Professionelle Sprachaufnahmen, die einmalig
+   erzeugt und unter `public/audio/help-tour/` abgelegt werden. Sie klingen auf jedem Gerät
+   identisch und natürlich.
+
+2. **Browser-Sprachsynthese (Fallback):** Ohne Audiodateien nutzt die Hilfe-Seite die
+   Sprachausgabe des Browsers; dabei wird automatisch die natürlichste verfügbare deutsche
+   Stimme gewählt.
+
+### Audios einmalig erzeugen
+
+In `.env.local` einen API-Key hinterlegen (ElevenLabs wird bevorzugt, ansonsten OpenAI):
+
+```
+ELEVENLABS_API_KEY=dein-key
+# oder
+OPENAI_API_KEY=dein-key
+```
+
+Dann ausführen:
+
+```bash
+php bin/console app:generate-help-tts-audio
+```
+
+- Pro Tour-Schritt wird eine MP3-Datei (`<sha1>.mp3`) plus `manifest.json` erzeugt.
+- Ein erneuter Aufruf überspringt bestehende Dateien; mit `--force` wird alles neu erzeugt.
+- Mit `--voice <name>` kann die Stimme überschrieben werden
+  (Standard: ElevenLabs „Adam", OpenAI „shimmer").
+- Die erzeugten Dateien committen und wie andere public-Assets ausliefern.
+
+Sind keine Audios vorhanden, greift automatisch der Browser-Fallback – es ist keine
+weitere Konfiguration nötig.

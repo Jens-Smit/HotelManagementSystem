@@ -200,7 +200,7 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
 
     public function isResetTokenValid(): bool
     {
-        if (!$this->resetToken || !$this->resetTokenExpiresAt) {
+        if (!$this->resetTokenHash || !$this->resetTokenExpiresAt) {
             return false;
         }
         return $this->resetTokenExpiresAt > new \DateTimeImmutable();

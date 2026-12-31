@@ -75,6 +75,7 @@ class AuthControllerTest extends WebTestCase
 
         $user = new User();
         $user->setEmail($email);
+        $user->setRoles(['ROLE_ADMIN']);
         $hashedPassword = $passwordHasher->hashPassword($user, $password);
         $user->setPassword($hashedPassword);
 
@@ -717,5 +718,88 @@ class AuthControllerTest extends WebTestCase
             $this->assertArrayHasKey('code', $data);
             $this->assertSame(401, $data['code']);
             $this->assertArrayHasKey('message', $data);
+    }
+
+    // ==================== LOGIN E-MAIL-CHECK TESTS ====================
+
+    private function requestCheckEmail(array $payload): void
+    {
+        $this->client->request('POST', '/api/login/check-email', [], [],
+            ['CONTENT_TYPE' => 'application/json'],
+            json_encode($payload)
+        );
+    }
+
+    /**
+     * Für Administratoren muss die Passwort-Anmeldung erforderlich sein.
+     */
+    public function testCheckEmailRequiresPasswordForAdmin(): void
+    {
+        $email = 'admin_check_' . uniqid() . '@example.com';
+        $this->createUserInDb($email, 'password123');
+
+        $this->requestCheckEmail(['email' => $email]);
+
+        $response = $this->client->getResponse();
+        $this->assertSame(Response::HTTP_OK, $response->getStatusCode());
+
+        $data = json_decode($response->getContent(), true);
+        $this->assertTrue($data['passwordRequired']);
+    }
+
+    /**
+     * Für registrierte Gäste (ohne ROLE_ADMIN) ist kein Passwort nötig
+     * (Magic-Link-Flow).
+     */
+    public function testCheckEmailReturnsNoPasswordForGuestUser(): void
+    {
+        $container = $this->client->getContainer();
+        /** @var EntityManagerInterface $em */
+        $em = $container->get('doctrine')->getManager();
+        /** @var UserPasswordHasherInterface $passwordHasher */
+        $passwordHasher = $container->get(UserPasswordHasherInterface::class);
+
+        $email = 'guest_check_' . uniqid() . '@example.com';
+        $user = new User();
+        $user->setEmail($email);
+        $user->setRoles(['ROLE_USER']);
+        $user->setPassword($passwordHasher->hashPassword($user, 'password123'));
+        $em->persist($user);
+        $em->flush();
+
+        $this->requestCheckEmail(['email' => $email]);
+
+        $response = $this->client->getResponse();
+        $this->assertSame(Response::HTTP_OK, $response->getStatusCode());
+
+        $data = json_decode($response->getContent(), true);
+        $this->assertFalse($data['passwordRequired']);
+    }
+
+    /**
+     * Unbekannte E-Mails verhalten sich wie Administratoren
+     * (keine User-Enumeration; der Login schlägt später mit 401 fehl).
+     */
+    public function testCheckEmailUnknownEmailRequiresPassword(): void
+    {
+        $this->requestCheckEmail(['email' => 'unknown_' . uniqid() . '@example.com']);
+
+        $response = $this->client->getResponse();
+        $this->assertSame(Response::HTTP_OK, $response->getStatusCode());
+
+        $data = json_decode($response->getContent(), true);
+        $this->assertTrue($data['passwordRequired']);
+    }
+
+    /**
+     * Ungültige oder fehlende E-Mail-Adressen werden mit 400 abgewiesen.
+     */
+    public function testCheckEmailFailsWithInvalidEmail(): void
+    {
+        $this->requestCheckEmail(['email' => 'not-an-email']);
+        $this->assertSame(Response::HTTP_BAD_REQUEST, $this->client->getResponse()->getStatusCode());
+
+        $this->requestCheckEmail([]);
+        $this->assertSame(Response::HTTP_BAD_REQUEST, $this->client->getResponse()->getStatusCode());
     }
 }

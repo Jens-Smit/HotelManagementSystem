@@ -8,17 +8,24 @@ framework:
             # ✅ CRITICAL: Lock-out nach 5 Versuchen
             lock_factory: 'lock.default.factory'
             
+        login_check_email_limiter:
+            policy: 'sliding_window'
+            limit: 10
+            interval: '15 minutes'
+            lock_factory: 'lock.default.factory'
+
         password_reset_limiter:
             policy: 'sliding_window'
             limit: 3
             interval: '1 hour'
+
+        booking_create_limiter:
+            policy: 'sliding_window'
+            limit: 5
+            interval: '10 minutes'
+            lock_factory: 'lock.default.factory'
             
         token_refresh_limiter:
             policy: 'sliding_window'
             limit: 20
             interval: '1 hour'
-            
-        api_general:
-            policy: 'token_bucket'
-            limit: 100
-            rate: { interval: '1 minute', amount: 60 }

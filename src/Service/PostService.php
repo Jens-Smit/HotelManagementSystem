@@ -195,14 +195,9 @@ class PostService
             throw new \RuntimeException('File content mismatch');
         }
         
-        // ✅ Sichere Extension-Mapping
-        $extension = match($file->getMimeType()) {
-            'image/jpeg' => 'jpg',
-            'image/png' => 'png',
-            'image/gif' => 'gif',
-            'image/webp' => 'webp',
-            default => throw new \RuntimeException('Unsupported type')
-        };
+        // ✅ Sichere Extension-Mapping (MIME-Typ ist oben gegen die Whitelist geprüft)
+        $allowedExtensions = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/gif' => 'gif', 'image/webp' => 'webp'];
+        $extension = $allowedExtensions[$file->getMimeType()];
         
         $safeFilename = $this->slugger->slug(pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME));
         $newFilename = $safeFilename . '-' . bin2hex(random_bytes(8)) . '.' . $extension;

@@ -1,0 +1,44 @@
+# Git
+.git
+.gitignore
+.gitattributes
+
+# Docker (DO NOT exclude .docker/ - Dockerfile needs it for COPY)
+.dockerignore
+docker-compose.override.yml
+
+# Dependencies
+/vendor/
+/node_modules/
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Cache and logs
+/var/
+*.log
+
+# IDE
+.idea
+.vscode
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Documentation
+docs/
+*.md
+!README.md
+
+# CI/CD
+.github
+
+# Tests (optional, remove if needed in container)
+/tests/
+phpunit.xml.dist
+phpstan.dist.neon

@@ -5,7 +5,7 @@ namespace App\Tests\Integration\Service;
 
 use App\Entity\Booking;
 use App\Entity\Room;
-use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
+use App\Service\BookingService;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\OptimisticLockException;
 use Doctrine\ORM\Tools\SchemaTool;
@@ -13,7 +13,7 @@ use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
 /**
  * Nachweis der unteren Schichten des Doppelbuchungsschutzes:
- * 1. DB-Unique-Constraint (Schicht 5)
+ * 1. Konfliktprüfung mit pessimistischem Locking im BookingService (Schicht 5)
  * 2. Optimistic Locking (Schicht 3)
  */
 class OverbookingProtectionTest extends KernelTestCase
@@ -32,23 +32,22 @@ class OverbookingProtectionTest extends KernelTestCase
         $schemaTool->createSchema($metadatas);
     }
 
-    public function testDatabaseUniqueConstraintBlocksDuplicateBooking(): void
+    public function testServiceConflictCheckBlocksDuplicateBooking(): void
     {
         $room = $this->createTestRoom();
 
-        $this->persistBooking($room, '2030-09-01', '2030-09-05', 'hash-a');
-        $this->entityManager->flush();
+        /** @var BookingService $bookingService */
+        $bookingService = static::getContainer()->get(BookingService::class);
 
-        // Identische Konstellation (Raum, Zeitraum, Status) ein zweites Mal direkt
-        // über den Entity-Manager einfügen: Der Unique-Index muss das verhindern.
-        $this->persistBooking($room, '2030-09-01', '2030-09-05', 'hash-b');
+        $first = $bookingService->createManualBooking($room, new \DateTime('2030-09-01'), new \DateTime('2030-09-05'), 'Gast A', 'gast-a@example.com');
+        $this->assertTrue($first['success']);
 
-        try {
-            $this->entityManager->flush();
-            $this->fail('Der Unique-Constraint hätte einen doppelten Insert verhindern müssen');
-        } catch (UniqueConstraintViolationException $e) {
-            $this->addToAssertionCount(1);
-        }
+        // Identischer Zeitraum: Die Konfliktprüfung im BookingService
+        // (in einer Transaktion mit pessimistischem Lock) muss das verhindern.
+        $second = $bookingService->createManualBooking($room, new \DateTime('2030-09-01'), new \DateTime('2030-09-05'), 'Gast B', 'gast-b@example.com');
+
+        $this->assertFalse($second['success']);
+        $this->assertSame('INTERNAL_CONFLICT', $second['error']);
     }
 
     public function testCancelledBookingAllowsNewConfirmedBookingForSameDates(): void
@@ -71,8 +70,8 @@ class OverbookingProtectionTest extends KernelTestCase
         $room = $this->createTestRoom();
 
         $this->persistBooking($room, '2030-09-01', '2030-09-05', 'hash-a');
-        // Überlappende, aber nicht identische Zeiträume werden vom
-        // Unique-Constraint nicht abgedeckt (das übernimmt findConflicts)
+        // Überlappende, aber nicht identische Zeiträume sind auf DB-Ebene erlaubt;
+        // die Ablehnung übernimmt findConflicts im BookingService.
         $this->persistBooking($room, '2030-09-03', '2030-09-07', 'hash-b');
         $this->entityManager->flush();
 

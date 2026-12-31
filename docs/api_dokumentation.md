@@ -183,6 +183,8 @@ Query-Parameter: `checkIn` (Y-m-d, Pflicht), `checkOut` (Y-m-d, Pflicht),
 ```json
 {
   "success": true,
+  "payment_required": true,
+  "deposit_percent": 30,
   "rooms": [
     {
       "id": "019a2b3c-…",
@@ -195,6 +197,10 @@ Query-Parameter: `checkIn` (Y-m-d, Pflicht), `checkOut` (Y-m-d, Pflicht),
   "search_criteria": { "check_in": "…", "check_out": "…", "capacity": 2 }
 }
 ```
+
+`payment_required` gibt an, ob für Web-Buchungen eine Anzahlung pflichtig ist
+(`PAYMENT_DEPOSIT_ENABLED=on`); `deposit_percent` den konfigurierten Prozentsatz.
+Das Frontend beschriftet den Buchungsbutton entsprechend „Zahlungspflichtig buchen“.
 
 **Fehler:** 400 `MISSING_DATES` / `INVALID_DATE_FORMAT` / `INVALID_DATE_RANGE`.
 
@@ -435,7 +441,7 @@ curl -b cookies.txt -X POST https://ihre-domain.tld/api/bookings \
 {
   "success": false,
   "error": "INTERNAL_CONFLICT",
-  "message": "Room already booked for these dates",
+  "message": "Der Zeitraum ist bereits belegt.",
   "details": { "conflict_count": 1 },
   "suggested_alternatives": [
     { "room_id": "019a2b99-…", "room_name": "Luxus Suite", "capacity": 4, "base_price": "250.00" }

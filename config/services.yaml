@@ -4,6 +4,7 @@
 parameters:
     app.upload_directory: '%kernel.project_dir%/public/uploads'
     app.api_url: 'http://127.0.0.1:8000'
+    app.contact_from_name: ''
 
 services:
     # Standardkonfiguration für Services in dieser Datei
@@ -12,6 +13,9 @@ services:
         autoconfigure: true
         bind:
             $appEnv: '%kernel.environment%'
+            $projectDir: '%kernel.project_dir%'
+            $uploadDirectory: '%app.upload_directory%'
+            $setupToken: '%env(default::SETUP_TOKEN)%'
     
     App\:
         resource: '../src/'
@@ -39,6 +43,19 @@ services:
     App\Service\PasswordService:
         arguments:
             $frontendUrl: '%env(FRONTEND_URL)%'
+            $fromEmail: '%env(CONTACT_FROM_EMAIL)%'
+
+    App\Service\InvitationService:
+        arguments:
+            $frontendUrl: '%env(FRONTEND_URL)%'
+            $fromEmail: '%env(CONTACT_FROM_EMAIL)%'
+            $fromName: '%env(default:app.contact_from_name:CONTACT_FROM_NAME)%'
+
+    App\Service\MagicLinkService:
+        arguments:
+            $frontendUrl: '%env(FRONTEND_URL)%'
+            $fromEmail: '%env(CONTACT_FROM_EMAIL)%'
+            $fromName: '%env(default:app.contact_from_name:CONTACT_FROM_NAME)%'
 
     # JWT Authenticator
     App\Security\JwtTokenAuthenticator:
@@ -50,3 +67,20 @@ services:
         arguments:
             $contactFromEmail: '%env(CONTACT_FROM_EMAIL)%'
             $contactToEmail: '%env(CONTACT_TO_EMAIL)%'
+
+    App\Service\PaymentMailService:
+        arguments:
+            $fromEmail: '%env(CONTACT_FROM_EMAIL)%'
+            $fromName: '%env(default:app.contact_from_name:CONTACT_FROM_NAME)%'
+
+    App\EventSubscriber\PaymentProcessingSubscriber:
+        arguments:
+            $cacheDir: '%kernel.cache_dir%'
+
+    App\EventSubscriber\CalendarSyncSubscriber:
+        arguments:
+            $cacheDir: '%kernel.cache_dir%'
+
+    App\EventSubscriber\TokenPurgeSubscriber:
+        arguments:
+            $cacheDir: '%kernel.cache_dir%'

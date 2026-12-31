@@ -6,6 +6,8 @@ namespace App\Controller\Api;
 use App\Entity\Room;
 use App\Repository\RoomRepository;
 use App\Service\AvailabilityService;
+use App\Service\PricingService;
+use App\Service\SettingsService;
 use Nelmio\ApiDocBundle\Attribute\Model;
 use OpenApi\Attributes as OA;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -22,7 +24,10 @@ class RoomController extends AbstractController
     public function __construct(
         private RoomRepository $roomRepository,
         private AvailabilityService $availabilityService,
-        private SerializerInterface $serializer
+        private PricingService $pricingService,
+        private \App\Repository\RoomServiceRepository $roomServiceRepository,
+        private SerializerInterface $serializer,
+        private SettingsService $settingsService
     ) {}
 
     #[OA\Parameter(name: "page", in: "query", description: "Seitenzahl", schema: new OA\Schema(type: "integer", default: 1))]
@@ -145,16 +150,36 @@ class RoomController extends AbstractController
 
         return $this->json([
             'success' => true,
-            'rooms' => array_map(function($room) use ($nights) {
-                $basePrice = $room->getBasePrice();
-                $totalPrice = sprintf('%.2F', (float) $basePrice * (int) $nights);
+            'payment_required' => $this->settingsService->isDepositPaymentEnabled(),
+            'deposit_percent' => $this->settingsService->getDepositPercent(),
+            'rooms' => array_map(function($room) use ($startDate, $endDate, $capacity) {
+                $nightly = $this->pricingService->nightlyPrices($room, $startDate, $endDate);
+                $cleaningFee = $this->pricingService->effectiveCleaningFee($room, $startDate);
+                $stayPrice = array_sum(array_map(fn (array $n) => $n['price'], $nightly));
+                $totalPrice = $stayPrice + $cleaningFee;
+                $pricePerNight = \count($nightly) > 0 ? reset($nightly)['price'] : (float) $room->getBasePrice();
 
                 return [
-                    'id' => $room->getId(),
+                    'id' => $room->getId()?->toRfc4122(),
                     'name' => $room->getName(),
+                    'slug' => $room->getSlug(),
                     'capacity' => $room->getCapacity(),
-                    'price_per_night' => $basePrice,
-                    'total_price' => $totalPrice,
+                    'price_per_night' => sprintf('%.2F', $pricePerNight),
+                    'nightly_prices' => $this->pricingService->priceSegments($nightly),
+                    'cleaning_fee' => sprintf('%.2F', $cleaningFee),
+                    'stay_price' => sprintf('%.2F', $stayPrice),
+                    'total_price' => sprintf('%.2F', $totalPrice),
+                    'size_sqm' => $room->getSizeSqm(),
+                    'floor' => $room->getFloor(),
+                    'short_description' => $room->getShortDescription(),
+                    'amenities' => $room->getAmenities(),
+                    'features' => $room->getFeatures(),
+                    'images' => $room->getImages(),
+                    'extra_beds' => [
+                        'max' => $room->getExtraBeds() ?? 0,
+                        'price_per_person_night' => sprintf('%.2F', $this->pricingService->extraBedPriceForNight($room, $startDate)),
+                    ],
+                    'services' => $this->serializeRoomServices($room, $startDate, $endDate, $capacity),
                 ];
             }, $availableRooms),
             'search_criteria' => [
@@ -164,5 +189,34 @@ class RoomController extends AbstractController
                 'nights' => $nights,
             ],
         ]);
+    }
+
+    /**
+     * Aktive Services des Raums mit berechnetem Gesamtpreis für den Aufenthalt.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function serializeRoomServices(\App\Entity\Room $room, \DateTimeInterface $startDate, \DateTimeInterface $endDate, int $guests): array
+    {
+        $services = [];
+
+        foreach ($this->roomServiceRepository->findActiveForRoom($room) as $assignment) {
+            $service = $assignment->getService();
+            $total = $this->pricingService->serviceTotal($service, $room, $startDate, $endDate, max(1, $guests));
+
+            $services[] = [
+                'id' => $service->getId()?->toRfc4122(),
+                'name' => $service->getName(),
+                'description' => $service->getDescription(),
+                'pricing_type' => $service->getPricingType()->value,
+                'pricing_type_label' => $service->getPricingType()->label(),
+                'is_required' => $service->isRequired(),
+                'unit_price' => sprintf('%.2F', $total['unit_price']),
+                'quantity' => $total['quantity'],
+                'total_price' => sprintf('%.2F', $total['total']),
+            ];
+        }
+
+        return $services;
     }
 }

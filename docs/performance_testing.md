@@ -60,14 +60,27 @@ ab -n 1000 -c 100 -p booking_payload.json -T "application/json" http://localhost
 
 ## Caching Strategy
 
+iCal-Feeds werden bei Echtzeit-Verfügbarkeits- und Buchungsprüfungen pro
+Feed-URL gecacht (`ICalSyncService::fetchAndParseICal`, Cache-Pool
+`cache.app`):
+
+- TTL konfigurierbar über `ICAL_CACHE_TTL` (Default 300 Sekunden) bzw. die
+  Admin-Betriebseinstellung `ICAL_CACHE_TTL` (DB überschreibt Env; `0`
+  deaktiviert das Caching).
+- Innerhalb der TTL erfolgt **kein** HTTP-Abruf des externen Feeds mehr,
+  Folgerequests beantworten sich aus dem Cache.
+- Fehlerhafte Abrufe (Timeout, HTTP-Fehler, Parse-Fehler) werden nicht
+  gecacht – der nächste Request ruft den Feed erneut ab.
+- Abgedeckt durch `tests/Unit/Service/ICalCacheTest.php`.
+
 ```bash
 # Test availability caching
-curl http://localhost/api/availability?room_id=...&start_date=...&end_date=...
+curl "http://localhost/api/rooms/<uuid>/availability?start_date=2030-08-01&end_date=2030-08-05&real_time=1"
 
 # Verify:
-# - First request: < 500ms
-# - Subsequent requests: < 100ms
-# - Cache hit rate > 90%
+# - First request: ruft externe Feeds ab (Summe der ICAL_FETCH_TIMEOUTs als worst case)
+# - Subsequent requests innerhalb der TTL: kein HTTP-Abruf, < 100ms
+# - Cache hit rate > 90% bei wiederholten Kalenderauswahlen
 ```
 
 ## Database Optimization

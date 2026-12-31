@@ -166,7 +166,7 @@ class PostController extends AbstractController
             return new JsonResponse(['message' => 'Post erfolgreich erstellt', 'id' => $post->getId()], 201);
         } catch (\Throwable $e) {
             error_log('Fehler beim Erstellen des Posts: ' . $e->getMessage() . "\n" . $e->getTraceAsString());
-            return new JsonResponse(['error' => 'Fehler beim Erstellen des Posts: ' . $e->getMessage()], 500);
+            return new JsonResponse(['error' => 'Fehler beim Erstellen des Posts.'], 500);
         }
     }
 
@@ -200,8 +200,14 @@ class PostController extends AbstractController
             return new JsonResponse(['error' => 'Keine Datei vorhanden.'], 400);
         }
 
+        $allowed = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
+        $extension = $allowed[$file->getMimeType()] ?? null;
+        if ($extension === null || $file->getSize() > 5 * 1024 * 1024) {
+            return new JsonResponse(['error' => 'Nur JPG, PNG oder WebP bis 5 MB.'], 400);
+        }
+
         $uploadDir = $this->getParameter('kernel.project_dir') . '/public/uploads';
-        $filename = 'media-' . uniqid() . '.' . $file->guessExtension();
+        $filename = 'media-' . bin2hex(random_bytes(12)) . '.' . $extension;
 
         try {
             $file->move($uploadDir, $filename);
@@ -209,7 +215,7 @@ class PostController extends AbstractController
             return new JsonResponse(['url' => $url], 201);
         } catch (\Exception $e) {
             error_log('Fehler beim Upload der Mediendatei: ' . $e->getMessage() . "\n" . $e->getTraceAsString());
-            return new JsonResponse(['error' => 'Fehler beim Upload: ' . $e->getMessage()], 500);
+            return new JsonResponse(['error' => 'Fehler beim Upload.'], 500);
         }
     }
 

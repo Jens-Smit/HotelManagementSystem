@@ -6,6 +6,7 @@ namespace App\Controller\Api;
 use App\Entity\Room;
 use App\Repository\RoomRepository;
 use App\Service\AvailabilityService;
+use App\Service\PricingService;
 use Nelmio\ApiDocBundle\Attribute\Model;
 use OpenApi\Attributes as OA;
 use OpenApi\Attributes\AdditionalProperties;
@@ -22,6 +23,7 @@ class AvailabilityController extends AbstractController
     public function __construct(
         private RoomRepository $roomRepository,
         private AvailabilityService $availabilityService,
+        private PricingService $pricingService,
     ) {}
 
     #[OA\Get(
@@ -160,13 +162,17 @@ class AvailabilityController extends AbstractController
             $realTimeCheck
         );
 
-        // 4. Add pricing if available
+        // 4. Add pricing if available (seasonal nightly prices, basePrice fallback)
         if ($result['available']) {
             $nights = $startDate->diff($endDate)->days;
-            $basePrice = $room->getBasePrice();
-            $result['price_per_night'] = $basePrice;
-            $result['total_price'] = (float) $basePrice * (int) $nights;
+            $nightly = $this->pricingService->nightlyPrices($room, $startDate, $endDate);
+            $total = array_sum(array_map(fn (array $n) => $n['price'], $nightly))
+                + $this->pricingService->effectiveCleaningFee($room, $startDate);
+
+            $result['price_per_night'] = \count($nightly) > 0 ? reset($nightly)['price'] : (float) $room->getBasePrice();
+            $result['total_price'] = round($total, 2);
             $result['nights'] = $nights;
+            $result['price_breakdown'] = $nightly;
         }
 
         return new JsonResponse($result);

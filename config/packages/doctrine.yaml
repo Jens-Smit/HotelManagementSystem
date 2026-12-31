@@ -1,7 +1,9 @@
 doctrine:
     dbal:
         driver: 'pdo_mysql'
-        server_version: '10.4.32'
+        # IONOS MariaDB: Produktive Version über DATABASE_URL setzen
+        # (?serverVersion=mariadb-X.Y.Z); dieser Wert ist nur der Fallback.
+        server_version: 'mariadb-10.4.32'
         url: '%env(resolve:DATABASE_URL)%'
 
         # IMPORTANT: You MUST configure your server version,

@@ -43,6 +43,10 @@ class AuthController extends AbstractController
         private readonly RateLimiterFactory $loginLimiter,
         #[\Symfony\Component\DependencyInjection\Attribute\Autowire(service: 'limiter.password_reset_limiter')]
         private readonly RateLimiterFactory $passwordResetLimiter,
+        #[\Symfony\Component\DependencyInjection\Attribute\Autowire(service: 'limiter.login_check_email_limiter')]
+        private readonly RateLimiterFactory $loginCheckEmailLimiter,
+        #[\Symfony\Component\DependencyInjection\Attribute\Autowire(env: 'bool:SECURE_COOKIES')]
+        private readonly bool $secureCookies,
     ) {
         $this->logger = $logger;
     }
@@ -90,7 +94,7 @@ class AuthController extends AbstractController
             // ✅ Log suspicious activity
             $this->logger->warning('Rate limit exceeded for IP', [
                 'ip' => $request->getClientIp(),
-                'email' => $data['email'] ?? 'unknown'
+                'email' => \App\Support\PiiMask::email(is_array($data) ? ($data['email'] ?? '') : ''),
             ]);
 
             return new JsonResponse([
@@ -112,12 +116,19 @@ class AuthController extends AbstractController
             return new JsonResponse(['error' => 'Ungültige Anmeldedaten.'], 401);
         }
 
+        if (!in_array('ROLE_ADMIN', $user->getRoles(), true)) {
+            return new JsonResponse([
+                'error' => 'Passwort-Login ist nur für Administratoren möglich.',
+                'hint' => 'Gäste erhalten über die E-Mail-Eingabe (ohne Passwort) einen Zugang per Magic-Link.',
+            ], 403);
+        }
+
         $accessToken = $this->jwtManager->create($user);
         $refreshToken = $this->refreshTokenGenerator->createForUserWithTtl($user, 604800);
         $this->refreshTokenManager->save($refreshToken);
 
-        $accessTokenCookie = new Cookie('BEARER', $accessToken, time() + 3600, '/', null, false, true, false, 'lax');
-        $refreshTokenCookie = new Cookie('refresh_token', $refreshToken->getRefreshToken(), time() + 604800, '/', null, false, true, false, 'lax');
+        $accessTokenCookie = new Cookie('BEARER', $accessToken, time() + 3600, '/', null, $this->isSecure($request), true, false, 'lax');
+        $refreshTokenCookie = new Cookie('refresh_token', $refreshToken->getRefreshToken(), time() + 604800, '/', null, $this->isSecure($request), true, false, 'lax');
 
         $response = new JsonResponse([
             'message' => 'Login erfolgreich.',
@@ -127,6 +138,104 @@ class AuthController extends AbstractController
         $response->headers->setCookie($refreshTokenCookie);
 
         return $response;
+    }
+
+    #[Route('/api/login/check-email', name: 'api_login_check_email', methods: ['POST'])]
+    #[OA\Post(
+        path: '/api/login/check-email',
+        summary: 'E-Mail-Prüfung vor dem Login',
+        description: 'Prüft, ob für eine E-Mail-Adresse eine Passwort-Anmeldung (Administrator) erforderlich ist. Bestehende Gäste erhalten stattdessen einen Magic-Link.',
+        tags: ['Authentication'],
+        requestBody: new OA\RequestBody(
+            required: true,
+            content: new OA\JsonContent(
+                required: ['email'],
+                properties: [
+                    new OA\Property(property: 'email', type: 'string', format: 'email')
+                ]
+            )
+        ),
+        responses: [
+            new OA\Response(
+                response: 200,
+                description: 'Ergebnis der E-Mail-Prüfung',
+                content: new OA\JsonContent(
+                    properties: [
+                        new OA\Property(property: 'passwordRequired', type: 'boolean')
+                    ]
+                )
+            ),
+            new OA\Response(response: 400, description: 'E-Mail fehlt oder ist ungültig'),
+            new OA\Response(response: 429, description: 'Zu viele Anfragen')
+        ]
+    )]
+    public function checkLoginEmail(Request $request): JsonResponse
+    {
+        $limiter = $this->loginCheckEmailLimiter->create($request->getClientIp());
+        if (!$limiter->consume(1)->isAccepted()) {
+            $data = json_decode($request->getContent(), true);
+            $this->logger->warning('Rate limit exceeded for login email check', [
+                'ip' => $request->getClientIp(),
+                'email' => \App\Support\PiiMask::email(is_array($data) ? ($data['email'] ?? '') : ''),
+            ]);
+
+            return new JsonResponse([
+                'error' => 'Zu viele Anfragen. Bitte später erneut.',
+                'retry_after' => $limiter->consume(0)->getRetryAfter()->getTimestamp()
+            ], 429);
+        }
+
+        $data = json_decode($request->getContent(), true);
+        $email = is_array($data) ? ($data['email'] ?? null) : null;
+        if (!is_string($email) || '' === trim($email) || !filter_var(trim($email), FILTER_VALIDATE_EMAIL)) {
+            return new JsonResponse(['error' => 'Eine gültige E-Mail-Adresse ist erforderlich.'], 400);
+        }
+
+        $user = $this->userRepository->findOneBy(['email' => trim($email)]);
+
+        // Unbekannte E-Mails verhalten sich wie Administratoren (keine User-Enumeration):
+        // Der anschließende Login schlägt mit 401 fehl.
+        $passwordRequired = null === $user || in_array('ROLE_ADMIN', $user->getRoles(), true);
+
+        return new JsonResponse(['passwordRequired' => $passwordRequired], 200);
+    }
+
+    #[Route('/api/me', name: 'api_me', methods: ['GET'])]
+    #[OA\Get(
+        path: '/api/me',
+        summary: 'Aktuell angemeldeter Benutzer',
+        description: 'Gibt den über das Access-Token-Cookie angemeldeten Benutzer zurück, oder 401 wenn nicht angemeldet.',
+        tags: ['Authentication'],
+        responses: [
+            new OA\Response(
+                response: 200,
+                description: 'Angemeldeter Benutzer',
+                content: new OA\JsonContent(
+                    properties: [
+                        new OA\Property(property: 'user', type: 'object', properties: [
+                            new OA\Property(property: 'email', type: 'string'),
+                            new OA\Property(property: 'roles', type: 'array', items: new OA\Items(type: 'string')),
+                        ]),
+                    ]
+                )
+            ),
+            new OA\Response(response: 401, description: 'Nicht angemeldet'),
+        ]
+    )]
+    public function me(): JsonResponse
+    {
+        $user = $this->getUser();
+
+        if (!$user instanceof User) {
+            return new JsonResponse(['error' => 'Nicht angemeldet.'], 401);
+        }
+
+        return new JsonResponse([
+            'user' => [
+                'email' => $user->getEmail(),
+                'roles' => $user->getRoles(),
+            ],
+        ]);
     }
 
     #[Route("/api/logout", name: "api_logout", methods: ["POST"])]
@@ -158,10 +267,15 @@ class AuthController extends AbstractController
         }
 
         $response = new JsonResponse(['message' => 'Logout erfolgreich.']);
-        $response->headers->setCookie(new Cookie('BEARER', '', time() - 3600, '/', null, false, true, false, 'lax'));
-        $response->headers->setCookie(new Cookie('refresh_token', '', time() - 3600, '/', null, false, true, false, 'lax'));
+        $response->headers->setCookie(new Cookie('BEARER', '', time() - 3600, '/', null, $this->isSecure($request), true, false, 'lax'));
+        $response->headers->setCookie(new Cookie('refresh_token', '', time() - 3600, '/', null, $this->isSecure($request), true, false, 'lax'));
 
         return $response;
+    }
+
+    private function isSecure(Request $request): bool
+    {
+        return $this->secureCookies || $request->isSecure();
     }
 
     #[Route('/api/register', name: 'user_register', methods: ['POST'])]
@@ -196,13 +310,19 @@ class AuthController extends AbstractController
             return new JsonResponse(['error' => 'Passwort muss mindestens 8 Zeichen lang sein.'], 400);
         }
 
+        $inviteToken = isset($data['inviteToken']) && is_string($data['inviteToken']) ? trim($data['inviteToken']) : null;
         $dto = new RegisterRequestDTO($data['email'], $data['password']);
 
         try {
-            $this->authService->register($dto);
-            return new JsonResponse(['message' => 'Benutzer erfolgreich registriert.'], 201);
+            $user = $this->authService->register($dto, $inviteToken);
+            return new JsonResponse([
+                'message' => 'Benutzer erfolgreich registriert.',
+                'admin' => in_array('ROLE_ADMIN', $user->getRoles(), true),
+            ], 201);
         } catch (BadRequestHttpException $e) {
             return new JsonResponse(['error' => $e->getMessage()], 400);
+        } catch (\Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException $e) {
+            return new JsonResponse(['error' => $e->getMessage()], 403);
         } catch (\Throwable) {
             return new JsonResponse(['error' => 'Registrierung fehlgeschlagen'], 500);
         }

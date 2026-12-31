@@ -73,6 +73,15 @@ Willkommen in der vollständigen Dokumentation des Hotel-Management-Systems (PMS
   - Post-Deployment-Checks
   - Rollback-Plan
 
+### Deployment auf IONOS (GitHub Actions)
+- **[IONOS-Setup](deployment/ionos-setup.md)**: Einrichtung von SSH/SFTP, Verzeichnisstruktur, Document Root, MariaDB
+- **[GitHub Secrets & Variables](deployment/github-secrets.md)**: Erforderliche Secrets, Variables und Wertformate
+- **[Deployment-Ablauf](deployment/deployment.md)**: Ablauf von CI-Gate bis Healthcheck in deploy.yml (Repository Secrets, kein Environment)
+- **[Wartung](deployment/maintenance.md)**: Wartungsläufe (Kalender-Sync, Zahlungen, Tokens) über GitHub Actions
+- **[Datenbank](deployment/database.md)**: MariaDB-Konfiguration und Migrationsablauf
+- **[Backup & Restore](deployment/backup-restore.md)**: Backups, Wiederherstellung, Rollback
+- **[Produktions-Checkliste](deployment/production-checklist.md)**: Abnahme vor und nach dem Livegang
+
 - **[Performance-Testing](performance_testing.md)**: Anleitung zum Performance-Testing
   - Datenbankabfrage-Performance
   - Concurrent Booking Test (Race Condition)

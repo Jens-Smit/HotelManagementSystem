@@ -123,6 +123,32 @@ class RoomControllerTest extends WebTestCase
         $this->assertNotContains('Belegtes Zimmer', $names);
     }
 
+    public function testListAvailableRoomsUsesSeasonPriceInsteadOfBasePrice(): void
+    {
+        $room = $this->createTestRoom('Saisonzimmer');
+
+        $season = new \App\Entity\SeasonPrice();
+        $season->setRoom($room);
+        $season->setName('Hauptsaison');
+        $season->setStartDate(new \DateTime('2030-07-01'));
+        $season->setEndDate(new \DateTime('2030-07-31'));
+        $season->setPricePerNight('150.00');
+        $season->setMinStayNights(2);
+        $this->entityManager->persist($season);
+        $this->entityManager->flush();
+
+        $this->client->request('GET', '/api/rooms/available?checkIn=2030-07-02&checkOut=2030-07-04&capacity=1');
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_OK);
+
+        $data = json_decode($this->client->getResponse()->getContent(), true);
+        $this->assertTrue($data['success']);
+        $result = $data['rooms'][0];
+        $this->assertSame('150.00', $result['price_per_night']);
+        $this->assertSame('300.00', $result['stay_price']);
+        $this->assertSame('300.00', $result['total_price']);
+    }
+
     public function testListAvailableRoomsRequiresDates(): void
     {
         $this->client->request('GET', '/api/rooms/available');

@@ -12,6 +12,7 @@
         <env name="CORS_ALLOW_ORIGIN" value="*"/>
         <env name="DATABASE_URL" value="sqlite:///%kernel.project_dir%/var/test.db"/>
         <env name="LOCK_DSN" value="flock://%kernel.project_dir%/var/lock"/>
+        <env name="SYMFONY_DEPRECATIONS_HELPER" value="max[indirect]=999999"/>
         <server name="KERNEL_CLASS" value="App\Kernel"/>
         <!-- <server name="KERNEL_CLASS" value="App\\Kernel"/> -->
     </php>
@@ -25,6 +26,7 @@
     <testsuites>
         <testsuite name="All Tests">
             <directory>tests</directory>
+            <exclude>tests/E2E</exclude>
         </testsuite>
 
         <testsuite name="Service Tests">

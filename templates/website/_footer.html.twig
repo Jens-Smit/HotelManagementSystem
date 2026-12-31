@@ -1,0 +1,35 @@
+<footer class="bg-coastal text-sand/80 py-14 px-4 sm:px-6 lg:px-10">
+    <div class="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-10 pb-10 border-b border-white/10">
+        <div>
+            <span class="font-serif text-2xl text-white block mb-3">Hansestadt Stralsund FeWo</span>
+            <p class="text-sm text-sand/70 leading-relaxed max-w-xs">Zwei maritime Ferienwohnungen gleicher Kategorie mitten in der historischen Stralsunder Altstadt – nur wenige Schritte vom Stadthafen entfernt.</p>
+        </div>
+        <div>
+            <h4 class="text-xs uppercase tracking-[0.2em] text-terracotta font-semibold mb-3">Adresse &amp; Kontakt</h4>
+            <p class="text-sm leading-relaxed text-sand/75">
+                Mathina Smit<br>
+                Badstüber Straße 11a<br>
+                18439 Stralsund, Deutschland<br>
+                <a href="tel:+4938313429713" class="hover:text-white transition-colors mt-1.5 inline-block">03831 / 3429713</a><br>
+                <a href="mailto:mathina.smit@web.de" class="hover:text-white transition-colors">mathina.smit@web.de</a>
+            </p>
+        </div>
+        <div>
+            <h4 class="text-xs uppercase tracking-[0.2em] text-terracotta font-semibold mb-3">Navigation &amp; Rechtliches</h4>
+            <ul class="space-y-2 text-sm text-sand/75">
+                <li><a href="{{ path('website_home') }}#objekt" class="hover:text-white transition-colors">Das Objekt</a></li>
+                <li><a href="{{ path('website_home') }}#wohnungen" class="hover:text-white transition-colors">Unsere Ferienwohnungen</a></li>
+                <li><a href="{{ path('website_home') }}#anfahrt" class="hover:text-white transition-colors">Anfahrt &amp; Lage</a></li>
+                <li><a href="{{ path('website_home') }}#buchen" class="hover:text-white transition-colors">Verfügbarkeit prüfen &amp; buchen</a></li>
+                <li><a href="{{ path('website_impressum') }}" class="hover:text-white transition-colors">Impressum</a></li>
+                <li><a href="{{ path('website_datenschutz') }}" class="hover:text-white transition-colors">Datenschutzerklärung</a></li>
+                <li><a href="{{ path('website_agb') }}" class="hover:text-white transition-colors">AGB</a></li>
+                <li><a href="{{ path('website_login') }}" class="hover:text-white transition-colors">Login</a></li>
+            </ul>
+        </div>
+    </div>
+    <div class="max-w-7xl mx-auto pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-sand/55">
+        <p>© {{ "now"|date("Y") }} Hansestadt Stralsund FeWo. Alle Rechte vorbehalten.</p>
+        <p>Direktbuchung beim Vermieter – ohne Portalgebühren</p>
+    </div>
+</footer>

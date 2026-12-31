@@ -1,0 +1,20 @@
+<div data-help-tour-target="bubble"
+     class="hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-50 w-[min(94vw,46rem)] bg-white rounded-3xl border-2 border-terracotta shadow-2xl px-5 py-4 help-bubble">
+    <div class="flex items-start justify-between gap-3">
+        <div class="min-w-0">
+            <p class="text-[10px] uppercase tracking-[0.22em] text-olive font-semibold" data-help-tour-target="stepLabel">Schritt</p>
+            <h3 class="font-serif text-lg text-coastal mt-0.5" data-help-tour-target="bubbleTitle"></h3>
+        </div>
+        <button type="button" data-action="help-tour#stop"
+                class="shrink-0 text-coastal-light hover:text-coastal text-xl leading-none" title="Tour beenden">✕</button>
+    </div>
+    <p class="text-sm text-coastal-light mt-2 leading-relaxed" data-help-tour-target="bubbleText"></p>
+    <div class="flex flex-wrap items-center gap-2 mt-3">
+        <button type="button" data-action="help-tour#prev"
+                class="text-xs px-4 py-2 rounded-full border border-sand-warm text-coastal hover:bg-sand">← Zurück</button>
+        <button type="button" data-action="help-tour#pauseResume"
+                class="text-xs px-4 py-2 rounded-full border border-sand-warm text-coastal hover:bg-sand">Pause</button>
+        <button type="button" data-action="help-tour#next"
+                class="text-xs px-4 py-2 rounded-full bg-coastal text-white hover:bg-terracotta">Weiter →</button>
+    </div>
+</div>

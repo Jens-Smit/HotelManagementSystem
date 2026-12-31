@@ -1,0 +1,10 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /login
+Disallow: /register
+Disallow: /guest
+Disallow: /api
+
+# Sobald die Produktiv-Domain feststeht, hier die XML-Sitemap eintragen:
+# Sitemap: https://www.hansestadt-stralsund-fewo.de/sitemap.xml

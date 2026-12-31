@@ -1,0 +1,439 @@
+{% extends 'website/base.html.twig' %}
+
+{% block title %}Admin-Bereich | Altstadtferienwohnung Stralsund{% endblock %}
+
+{% block nav %}
+    <header class="fixed top-0 left-0 right-0 z-40 bg-coastal py-4 px-4 sm:px-6 lg:px-10 shadow-lg">
+        <div class="max-w-7xl mx-auto flex items-center justify-between gap-4">
+            <a href="{{ path('website_admin') }}" class="flex items-center gap-3 group">
+                <div class="w-9 h-9 rounded-full bg-terracotta text-white flex items-center justify-center shadow-sm group-hover:bg-terracotta-dark transition-colors">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+                    </svg>
+                </div>
+                <div class="leading-tight">
+                    <span class="block font-serif text-lg font-semibold tracking-tight text-white">Admin-Bereich</span>
+                    <span class="block text-[10px] uppercase tracking-[0.22em] text-white/80 font-medium">Altstadtferienwohnung Stralsund</span>
+                </div>
+            </a>
+
+            <nav class="hidden md:flex items-center gap-6 text-sm font-medium text-white/95">
+                <a href="#kalender" class="hover:text-terracotta transition-colors">Buchungskalender</a>
+                <a href="#buchung-anlegen" class="hover:text-terracotta transition-colors">Manuelle Buchung</a>
+                <a href="{{ path('website_admin_help') }}" class="hover:text-terracotta transition-colors">Hilfe</a>
+                <a href="{{ path('website_home') }}" class="hover:text-terracotta transition-colors">Zur Website</a>
+            </nav>
+
+            <div class="flex items-center gap-3">
+                <a href="{{ path('website_admin_help') }}" class="md:hidden text-sm font-medium text-white/95 hover:text-terracotta transition-colors px-3 py-2">Hilfe</a>
+                <a href="{{ path('website_home') }}" class="md:hidden text-sm font-medium text-white/95 hover:text-terracotta transition-colors px-3 py-2">Zur Website</a>
+                <button type="button" data-controller="logout" data-action="logout#logout"
+                        class="inline-flex items-center gap-2 border border-white/30 text-white hover:bg-white/10 text-sm font-medium px-5 py-2.5 rounded-full transition-colors">
+                    Abmelden
+                </button>
+            </div>
+        </div>
+    </header>
+{% endblock %}
+
+{% block content %}
+    <section class="min-h-screen pt-28 pb-20 px-4 sm:px-6 lg:px-10 bg-sand" data-controller="admin-dashboard">
+        <div class="max-w-7xl mx-auto">
+            <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-10">
+                <div>
+                    <span class="text-xs uppercase tracking-[0.22em] text-olive font-semibold">Verwaltung</span>
+                    <h1 class="font-serif text-3xl sm:text-4xl text-coastal mt-2">Admin-Bereich</h1>
+                    <p data-admin-dashboard-target="userInfo" class="text-coastal-light text-sm mt-1">Anmeldung wird geprüft...</p>
+                </div>
+                <button type="button" data-action="admin-dashboard#logout"
+                        class="inline-flex items-center gap-2 border border-sand-warm bg-white text-coastal hover:bg-sand text-sm font-medium px-6 py-3 rounded-full transition-colors">
+                    Abmelden
+                </button>
+            </div>
+
+            <div data-admin-dashboard-target="loading" class="text-center py-16">
+                <div class="loading-spinner !border-terracotta/30 !border-t-terracotta mx-auto"></div>
+                <p class="text-coastal-light mt-4 text-sm">Buchungen und Zimmer werden geladen...</p>
+            </div>
+
+            {# Buchungskalender #}
+            <div class="bg-white rounded-3xl shadow-xl border border-sand-warm overflow-hidden mb-10" id="kalender" data-controller="booking-calendar">
+                <div class="px-6 sm:px-8 py-6 border-b border-sand-warm flex flex-wrap items-center justify-between gap-3">
+                    <h2 class="font-serif text-2xl text-coastal">Buchungskalender</h2>
+                    <select data-booking-calendar-target="viewSelect" data-action="booking-calendar#changeView"
+                            class="px-3 py-1.5 rounded-full border border-sand-warm bg-sand text-sm text-coastal">
+                        <option value="month">Monatsansicht</option>
+                        <option value="week">Wochenansicht</option>
+                    </select>
+                </div>
+                <div class="px-6 sm:px-8 py-6">
+                    <div data-booking-calendar-target="grid"><p class="text-coastal-light text-sm">Kalender wird geladen...</p></div>
+                    <div data-booking-calendar-target="detail" class="hidden mt-4"></div>
+                </div>
+            </div>
+
+            {# Manuelle Buchung / Blockierung #}
+            <div id="buchung-anlegen" class="scroll-mt-28"></div>
+            <div class="bg-white rounded-3xl shadow-xl border border-sand-warm overflow-hidden mb-10">
+                <div class="px-6 sm:px-8 py-6 border-b border-sand-warm">
+                    <h2 class="font-serif text-2xl text-coastal">Manuelle Buchung / Blockierung</h2>
+                </div>
+                <form data-admin-dashboard-target="manualBookingForm" data-action="admin-dashboard#createManualBooking:prevent" class="px-6 sm:px-8 py-6 grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <label class="block">
+                        <span class="text-xs text-coastal-light">Wohnung</span>
+                        <select data-admin-dashboard-target="manualBookingRoom" data-action="admin-dashboard#updateGuestCountOptions"
+                                class="w-full px-3 py-2 rounded-lg bg-sand border border-sand-warm text-sm text-coastal"></select>
+                    </label>
+                    <label class="block">
+                        <span class="text-xs text-coastal-light">Anreise</span>
+                        <input type="date" data-field="start_date" required class="w-full px-3 py-2 rounded-lg bg-sand border border-sand-warm text-sm text-coastal">
+                    </label>
+                    <label class="block">
+                        <span class="text-xs text-coastal-light">Abreise</span>
+                        <input type="date" data-field="end_date" required class="w-full px-3 py-2 rounded-lg bg-sand border border-sand-warm text-sm text-coastal">
+                    </label>
+                    <label class="block">
+                        <span class="text-xs text-coastal-light">Gastname</span>
+                        <input type="text" data-field="guest_name" class="w-full px-3 py-2 rounded-lg bg-sand border border-sand-warm text-sm text-coastal">
+                    </label>
+                    <label class="block">
+                        <span class="text-xs text-coastal-light">E-Mail</span>
+                        <input type="email" data-field="guest_email" class="w-full px-3 py-2 rounded-lg bg-sand border border-sand-warm text-sm text-coastal">
+                    </label>
+                    <label class="block">
+                        <span class="text-xs text-coastal-light">Telefon (optional)</span>
+                        <input type="tel" data-field="guest_phone" class="w-full px-3 py-2 rounded-lg bg-sand border border-sand-warm text-sm text-coastal">
+                    </label>
+                    <label class="block">
+                        <span class="text-xs text-coastal-light">Personenzahl</span>
+                        <select data-admin-dashboard-target="manualBookingGuestCount" class="w-full px-3 py-2 rounded-lg bg-sand border border-sand-warm text-sm text-coastal"></select>
+                    </label>
+                    <label class="block">
+                        <span class="text-xs text-coastal-light">Art</span>
+                        <select data-field="status" data-action="admin-dashboard#toggleBookingComBlockHint" class="w-full px-3 py-2 rounded-lg bg-sand border border-sand-warm text-sm text-coastal">
+                            <option value="confirmed">Manuelle Buchung (bestätigt)</option>
+                            <option value="pending">Manuelle Buchung (ausstehend)</option>
+                            <option value="blocked">Blockierung (Wartung / Eigennutzung)</option>
+                        </select>
+                    </label>
+                    <label class="block sm:col-span-2">
+                        <span class="text-xs text-coastal-light">Notizen (optional)</span>
+                        <input type="text" data-field="notes" class="w-full px-3 py-2 rounded-lg bg-sand border border-sand-warm text-sm text-coastal">
+                    </label>
+                    <div class="sm:col-span-2 lg:col-span-3 flex flex-wrap items-center gap-3">
+                        <button type="submit" class="text-sm px-6 py-2.5 rounded-full bg-coastal text-white hover:bg-terracotta">Anlegen</button>
+                        <button type="button" data-admin-dashboard-target="bookingComBlockButton" data-action="admin-dashboard#openBookingComBlocking"
+                                class="hidden text-sm px-6 py-2.5 rounded-full bg-blue-600 text-white hover:bg-blue-700">Bei Booking.com sperren</button>
+                        <span data-admin-dashboard-target="bookingComBlockHint" class="hidden text-xs text-coastal-light">Öffnet das Booking.com-Extranet der Wohnung in einem neuen Tab und kopiert den Zeitraum in die Zwischenablage.</span>
+                        <div data-admin-dashboard-target="manualBookingError" class="hidden p-2 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm font-medium"></div>
+                    </div>
+                </form>
+            </div>
+
+            {# Buchungen #}
+            <div class="bg-white rounded-3xl shadow-xl border border-sand-warm overflow-hidden mb-10">
+                <div class="px-6 sm:px-8 py-6 border-b border-sand-warm flex items-center justify-between">
+                    <h2 class="font-serif text-2xl text-coastal">Buchungen</h2>
+                    <span class="text-xs text-coastal-light">Neueste zuerst</span>
+                </div>
+                <div data-admin-dashboard-target="bookingsError" class="hidden m-6 p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm font-medium"></div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm">
+                        <thead>
+                            <tr class="text-left text-xs uppercase tracking-wider text-coastal-light">
+                                <th class="px-4 py-3">Referenz</th>
+                                <th class="px-4 py-3">Wohnung</th>
+                                <th class="px-4 py-3">Zeitraum</th>
+                                <th class="px-4 py-3">Gast</th>
+                                <th class="px-4 py-3">Preis</th>
+                                <th class="px-4 py-3">Status</th>
+                                <th class="px-4 py-3">Anzahlung</th>
+                                <th class="px-4 py-3">Aktion</th>
+                            </tr>
+                        </thead>
+                        <tbody data-admin-dashboard-target="bookingsBody">
+                            <tr><td colspan="8" class="px-4 py-8 text-center text-coastal-light">Wird geladen...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <p class="px-6 sm:px-8 py-3 text-[11px] text-coastal-light border-t border-sand-warm">
+                    Buchungen mit abgelaufener Zahlungsfrist werden gelb (Erinnerung offen) bzw. rot (Erinnerung mit Löschfrist bereits gesendet) hinterlegt.
+                </p>
+            </div>
+
+            {# Zahlungen / Rechnungen #}
+            <div class="bg-white rounded-3xl shadow-xl border border-sand-warm overflow-hidden mb-10">
+                <div class="px-6 sm:px-8 py-6 border-b border-sand-warm flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <h2 class="font-serif text-2xl text-coastal">Rechnungen &amp; Zahlungen</h2>
+                        <p class="text-xs text-coastal-light mt-1">Anzahlungen und Abschlusszahlungen – einfach erfasste Rechnungen für den Export</p>
+                    </div>
+                    <a href="/api/admin/payments/export.csv" class="text-sm px-5 py-2.5 rounded-full bg-coastal text-white hover:bg-terracotta">CSV-Export</a>
+                </div>
+                <div data-admin-dashboard-target="paymentsError" class="hidden m-6 p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm font-medium"></div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm">
+                        <thead>
+                            <tr class="text-left text-xs uppercase tracking-wider text-coastal-light">
+                                <th class="px-4 py-3">Rechnung</th>
+                                <th class="px-4 py-3">Art</th>
+                                <th class="px-4 py-3">Betrag</th>
+                                <th class="px-4 py-3">Status</th>
+                                <th class="px-4 py-3">Gast</th>
+                                <th class="px-4 py-3">Zeitraum</th>
+                                <th class="px-4 py-3">Fällig</th>
+                                <th class="px-4 py-3">Aktion</th>
+                            </tr>
+                        </thead>
+                        <tbody data-admin-dashboard-target="paymentsBody">
+                            <tr><td colspan="8" class="px-4 py-8 text-center text-coastal-light">Wird geladen...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            {# E-Mail- und Rechnungsvorlagen #}
+            <div class="bg-white rounded-3xl shadow-xl border border-sand-warm overflow-hidden mb-10" data-controller="template-editor">
+                <div class="px-6 sm:px-8 py-6 border-b border-sand-warm">
+                    <h2 class="font-serif text-2xl text-coastal">E-Mail- &amp; Rechnungsvorlagen</h2>
+                    <p class="text-xs text-coastal-light mt-1">Alle Anzahlungs- und Storno-E-Mails sowie Rechnungen basieren auf diesen Vorlagen. Platzhalter wie {{ '{{guest_name}}' }} werden beim Versand automatisch ersetzt.</p>
+                </div>
+                <div class="px-6 sm:px-8 py-6 grid sm:grid-cols-2 gap-4" data-template-editor-target="list"></div>
+
+                <div data-template-editor-target="formPanel" class="hidden mx-6 sm:mx-8 mb-8 p-5 rounded-2xl bg-sand/60 border border-sand-warm">
+                    <h3 data-template-editor-target="formTitle" class="font-serif text-xl text-coastal mb-4"></h3>
+                    <div data-template-editor-target="formError" class="hidden mb-4 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm font-medium"></div>
+                    <label class="block mb-4">
+                        <span class="text-xs text-coastal-light">Betreff</span>
+                        <input type="text" data-template-editor-target="subject" class="w-full px-3 py-2 rounded-lg bg-white border border-sand-warm text-sm text-coastal">
+                    </label>
+                    <div class="mb-2 flex flex-wrap items-center gap-1.5">
+                        <button type="button" data-action="template-editor#execCommand" data-template-editor-command-param="bold" class="w-8 h-8 rounded-lg border border-sand-warm bg-white text-coastal font-bold hover:bg-sand" title="Fett"><b>B</b></button>
+                        <button type="button" data-action="template-editor#execCommand" data-template-editor-command-param="italic" class="w-8 h-8 rounded-lg border border-sand-warm bg-white text-coastal italic hover:bg-sand" title="Kursiv"><i>I</i></button>
+                        <button type="button" data-action="template-editor#execCommand" data-template-editor-command-param="underline" class="w-8 h-8 rounded-lg border border-sand-warm bg-white text-coastal underline hover:bg-sand" title="Unterstrichen"><u>U</u></button>
+                        <button type="button" data-action="template-editor#execCommand" data-template-editor-command-param="insertUnorderedList" class="h-8 px-2 rounded-lg border border-sand-warm bg-white text-coastal hover:bg-sand" title="Liste">&#8226;</button>
+                        <span class="w-px h-6 bg-sand-warm mx-1"></span>
+                        <select data-template-editor-target="placeholderSelect" data-action="template-editor#insertPlaceholder" class="h-8 px-2 rounded-lg border border-sand-warm bg-white text-xs text-coastal">
+                            <option value="">Platzhalter einfügen…</option>
+                        </select>
+                    </div>
+                    <div data-template-editor-target="editor" contenteditable="true" spellcheck="true"
+                         class="min-h-48 max-h-96 overflow-y-auto p-4 rounded-xl bg-white border border-sand-warm text-sm text-coastal prose prose-sm max-w-none focus:outline-none focus:ring-2 focus:ring-terracotta/40"></div>
+                    <div class="mt-4 flex items-center gap-3">
+                        <button type="button" data-template-editor-target="saveButton" data-action="template-editor#saveTemplate" class="text-sm px-6 py-2.5 rounded-full bg-coastal text-white hover:bg-terracotta disabled:opacity-60">Vorlage speichern</button>
+                        <span class="text-[11px] text-coastal-light">Änderungen wirken sich sofort auf alle künftigen E-Mails und Rechnungen aus.</span>
+                    </div>
+                </div>
+            </div>
+
+            {# Wohnungen #}
+            <div class="bg-white rounded-3xl shadow-xl border border-sand-warm overflow-hidden mb-10">
+                <div class="px-6 sm:px-8 py-6 border-b border-sand-warm flex items-center justify-between">
+                    <h2 class="font-serif text-2xl text-coastal">Ferienwohnungen</h2>
+                    <span class="text-xs text-coastal-light">Stammdaten, Bilder, Saisons &amp; Kanäle</span>
+                </div>
+                <div data-admin-dashboard-target="roomsError" class="hidden m-6 p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm font-medium"></div>
+
+                <form data-admin-dashboard-target="newRoomForm" data-action="admin-dashboard#createRoom:prevent" class="mx-6 sm:mx-8 mb-6 p-4 rounded-2xl bg-sand/60 border border-sand-warm grid sm:grid-cols-4 gap-3 items-end">
+                    <label class="block">
+                        <span class="text-xs text-coastal-light">Name (neue Wohnung)</span>
+                        <input type="text" data-field="name" required class="w-full px-3 py-2 rounded-lg bg-white border border-sand-warm text-sm text-coastal">
+                    </label>
+                    <label class="block">
+                        <span class="text-xs text-coastal-light">Kapazität</span>
+                        <input type="number" min="1" max="20" data-field="capacity" value="2" required class="w-full px-3 py-2 rounded-lg bg-white border border-sand-warm text-sm text-coastal">
+                    </label>
+                    <label class="block">
+                        <span class="text-xs text-coastal-light">Preis / Nacht (€)</span>
+                        <input type="text" data-field="basePrice" placeholder="100.00" required class="w-full px-3 py-2 rounded-lg bg-white border border-sand-warm text-sm text-coastal">
+                    </label>
+                    <button type="submit" class="text-sm px-5 py-2.5 rounded-full bg-olive text-white hover:bg-olive-dark">Anlegen</button>
+                </form>
+
+                <div data-admin-dashboard-target="roomsCards" class="px-6 sm:px-8 pb-8 space-y-4">
+                    <p class="text-coastal-light text-sm">Wird geladen...</p>
+                </div>
+            </div>
+
+            {# Services (globaler Katalog mit Zuweisung pro Wohnung) #}
+            <div class="bg-white rounded-3xl shadow-xl border border-sand-warm overflow-hidden mb-10">
+                <div class="px-6 sm:px-8 py-6 border-b border-sand-warm">
+                    <h2 class="font-serif text-2xl text-coastal">Services</h2>
+                    <p class="text-xs text-coastal-light mt-1">Globaler Service-Katalog (z.B. Frühstück, Haustier). Services werden pro Wohnung zugewiesen, Preise können je Saisonzeit überschrieben werden. Pflichtservices werden jeder Buchung automatisch hinzugefügt.</p>
+                </div>
+                <div data-admin-dashboard-target="servicesError" class="hidden m-6 p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm font-medium"></div>
+
+                <form data-admin-dashboard-target="newServiceForm" data-action="admin-dashboard#createService:prevent" class="mx-6 sm:mx-8 mb-6 p-4 rounded-2xl bg-sand/60 border border-sand-warm grid sm:grid-cols-5 gap-3 items-end">
+                    <label class="block sm:col-span-2">
+                        <span class="text-xs text-coastal-light">Name (neuer Service)</span>
+                        <input type="text" data-field="name" required placeholder="z.B. Frühstück" class="w-full px-3 py-2 rounded-lg bg-white border border-sand-warm text-sm text-coastal">
+                    </label>
+                    <label class="block">
+                        <span class="text-xs text-coastal-light">Preislogik</span>
+                        <select data-field="pricingType" class="w-full px-3 py-2 rounded-lg bg-white border border-sand-warm text-sm text-coastal">
+                            <option value="per_person_per_night">pro Person / Nacht</option>
+                            <option value="per_person">pro Person</option>
+                            <option value="per_accommodation_per_night">pro Unterkunft / Nacht</option>
+                            <option value="per_accommodation">pro Unterkunft</option>
+                        </select>
+                    </label>
+                    <label class="block">
+                        <span class="text-xs text-coastal-light">Basispreis (€)</span>
+                        <input type="text" data-field="basePrice" placeholder="12.50" required class="w-full px-3 py-2 rounded-lg bg-white border border-sand-warm text-sm text-coastal">
+                    </label>
+                    <div class="flex items-center gap-3">
+                        <label class="inline-flex items-center gap-1.5 text-xs text-coastal cursor-pointer">
+                            <input type="checkbox" data-field="isRequired" class="w-4 h-4 rounded border-sand-warm accent-olive"> Pflicht
+                        </label>
+                        <button type="submit" class="text-sm px-5 py-2.5 rounded-full bg-olive text-white hover:bg-olive-dark">Anlegen</button>
+                    </div>
+                </form>
+
+                <div data-admin-dashboard-target="servicesBody" class="px-6 sm:px-8 pb-8 space-y-3">
+                    <p class="text-coastal-light text-sm">Wird geladen...</p>
+                </div>
+            </div>
+
+            {# Admin-Einladungen #}
+            <div class="bg-white rounded-3xl shadow-xl border border-sand-warm overflow-hidden mb-10">
+                <div class="px-6 sm:px-8 py-6 border-b border-sand-warm">
+                    <h2 class="font-serif text-2xl text-coastal">Admin-Einladungen</h2>
+                    <p class="text-xs text-coastal-light mt-1">Registrierungen sind nur mit Einladungslink möglich. Neue Admins erhalten einen einmaligen, 7 Tage gültigen Link per E-Mail.</p>
+                </div>
+                <div data-admin-dashboard-target="invitationsError" class="hidden m-6 p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm font-medium"></div>
+                <form data-action="admin-dashboard#createInvitation:prevent" class="px-6 sm:px-8 py-6 flex flex-col sm:flex-row gap-3 items-stretch">
+                    <input type="email" data-admin-dashboard-target="invitationEmail" required placeholder="admin@beispiel.de"
+                           class="flex-1 px-4 py-3 rounded-xl bg-sand border border-sand-warm text-coastal text-sm focus:outline-none focus:ring-2 focus:ring-terracotta/40 focus:border-terracotta">
+                    <button type="submit" class="bg-terracotta hover:bg-terracotta-dark text-white font-medium text-sm px-6 py-3 rounded-full shadow-md transition">Einladung senden</button>
+                </form>
+                <div class="px-6 sm:px-8 pb-8 overflow-x-auto">
+                    <table class="w-full text-sm">
+                        <thead>
+                        <tr class="text-left text-xs uppercase tracking-wider text-coastal-light border-b border-sand-warm">
+                            <th class="py-2 pr-4">E-Mail</th>
+                            <th class="py-2 pr-4">Status</th>
+                            <th class="py-2 pr-4">Läuft ab</th>
+                            <th class="py-2">Aktion</th>
+                        </tr>
+                        </thead>
+                        <tbody data-admin-dashboard-target="invitationsBody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            {# Passwort ändern #}
+            <div class="bg-white rounded-3xl shadow-xl border border-sand-warm overflow-hidden mb-10">
+                <div class="px-6 sm:px-8 py-6 border-b border-sand-warm">
+                    <h2 class="font-serif text-2xl text-coastal">Passwort ändern</h2>
+                    <p class="text-xs text-coastal-light mt-1">Ändern Sie das Passwort Ihres Administrator-Kontos. Das aktuelle Passwort ist zur Bestätigung erforderlich.</p>
+                </div>
+                <form data-controller="change-password"
+                      data-action="submit->change-password#submit"
+                      class="px-6 sm:px-8 py-6 grid sm:grid-cols-3 gap-4 items-end">
+                    <label class="block">
+                        <span class="text-xs text-coastal-light">Aktuelles Passwort</span>
+                        <input type="password" name="currentPassword" required autocomplete="current-password" placeholder="••••••••"
+                               class="w-full px-3 py-2 rounded-lg bg-sand border border-sand-warm text-sm text-coastal">
+                    </label>
+                    <label class="block">
+                        <span class="text-xs text-coastal-light">Neues Passwort (min. 8 Zeichen)</span>
+                        <input type="password" name="newPassword" minlength="8" required autocomplete="new-password" placeholder="••••••••"
+                               class="w-full px-3 py-2 rounded-lg bg-sand border border-sand-warm text-sm text-coastal">
+                    </label>
+                    <label class="block">
+                        <span class="text-xs text-coastal-light">Neues Passwort wiederholen</span>
+                        <input type="password" name="confirmPassword" minlength="8" required autocomplete="new-password" placeholder="••••••••"
+                               class="w-full px-3 py-2 rounded-lg bg-sand border border-sand-warm text-sm text-coastal">
+                    </label>
+                    <div class="sm:col-span-3 flex flex-wrap items-center gap-3">
+                        <button type="submit" data-change-password-target="submit"
+                                class="text-sm px-6 py-2.5 rounded-full bg-coastal text-white hover:bg-terracotta disabled:opacity-60">Passwort ändern</button>
+                        <p data-change-password-target="message" role="status" class="hidden p-2 rounded-xl text-sm font-medium"></p>
+                    </div>
+                </form>
+            </div>
+
+            {# Betriebseinstellungen #}
+            <div class="bg-white rounded-3xl shadow-xl border border-sand-warm overflow-hidden">
+                <div class="px-6 sm:px-8 py-6 border-b border-sand-warm">
+                    <h2 class="font-serif text-2xl text-coastal">Betriebseinstellungen</h2>
+                    <p class="text-xs text-coastal-light mt-1">E-Mail- und Infrastruktur-Einstellungen bleiben bewusst in der Env-Konfiguration. Änderungen sind sofort wirksam.</p>
+                </div>
+                <div data-admin-dashboard-target="settingsError" class="hidden m-6 p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm font-medium"></div>
+                <div data-admin-dashboard-target="settingsBody" class="px-6 sm:px-8 py-4"></div>
+            </div>
+        </div>
+
+        {# Saisonzeiten-Modal: grafischer Kalender mit Drag & Drop #}
+        <div data-admin-dashboard-target="seasonsModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-coastal/50 px-4">
+            <div class="bg-white rounded-3xl border border-sand-warm shadow-xl max-w-3xl w-full max-h-[90vh] overflow-y-auto"
+                 data-controller="seasons-calendar">
+                <div class="px-6 py-5 border-b border-sand-warm flex items-center justify-between">
+                    <h3 class="font-serif text-xl text-coastal"><span data-seasons-calendar-target="title">Saisonzeiten</span></h3>
+                    <button type="button" data-action="admin-dashboard#closeSeasons" class="text-coastal-light hover:text-coastal text-xl">✕</button>
+                </div>
+                <div class="px-6 py-5 space-y-4">
+                    <label class="flex flex-wrap items-center gap-2 text-xs text-coastal-light">
+                        Allgemeiner Mindestaufenthalt (Nächte, außerhalb von Saisonzeiten):
+                        <input type="number" min="1" step="1" placeholder="z.B. 2"
+                               data-seasons-calendar-target="defaultMinStay"
+                               data-action="seasons-calendar#saveDefaultMinStay:change"
+                               class="w-24 px-3 py-1.5 rounded-lg bg-sand border border-sand-warm text-sm text-coastal">
+                    </label>
+
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center gap-2">
+                            <button type="button" data-action="seasons-calendar#prevMonth" class="px-3 py-1.5 rounded-full border border-sand-warm bg-sand text-sm text-coastal hover:bg-sand-warm/50">‹</button>
+                            <span data-seasons-calendar-target="monthLabel" class="text-sm font-semibold text-coastal min-w-36 text-center"></span>
+                            <button type="button" data-action="seasons-calendar#nextMonth" class="px-3 py-1.5 rounded-full border border-sand-warm bg-sand text-sm text-coastal hover:bg-sand-warm/50">›</button>
+                        </div>
+                        <span data-seasons-calendar-target="legend" class="text-right"></span>
+                    </div>
+
+                    <div data-seasons-calendar-target="grid"></div>
+
+                    <div data-seasons-calendar-target="formPanel" class="hidden bg-sand rounded-2xl border border-sand-warm p-4">
+                        <div data-seasons-calendar-target="formError" class="hidden mb-3 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm font-medium"></div>
+                        <p data-seasons-calendar-target="formTitle" class="text-sm font-semibold text-coastal mb-3"></p>
+                        <form data-action="seasons-calendar#saveSeason:prevent" class="grid sm:grid-cols-2 gap-3">
+                            <input type="hidden" data-seasons-calendar-target="seasonId">
+                            <label class="block">
+                                <span class="text-xs text-coastal-light">Name (z.B. Hauptsaison)</span>
+                                <input type="text" data-seasons-calendar-target="fieldName" required class="w-full px-3 py-2 rounded-lg bg-white border border-sand-warm text-sm text-coastal">
+                            </label>
+                            <label class="block">
+                                <span class="text-xs text-coastal-light">Preis / Nacht (€)</span>
+                                <input type="text" data-seasons-calendar-target="fieldPrice" placeholder="155.00" required class="w-full px-3 py-2 rounded-lg bg-white border border-sand-warm text-sm text-coastal">
+                            </label>
+                            <label class="block">
+                                <span class="text-xs text-coastal-light">Erster Übernachtungstag</span>
+                                <input type="date" data-seasons-calendar-target="fieldStart" required class="w-full px-3 py-2 rounded-lg bg-white border border-sand-warm text-sm text-coastal">
+                            </label>
+                            <label class="block">
+                                <span class="text-xs text-coastal-light">Letzter Übernachtungstag</span>
+                                <input type="date" data-seasons-calendar-target="fieldEnd" required class="w-full px-3 py-2 rounded-lg bg-white border border-sand-warm text-sm text-coastal">
+                            </label>
+                            <label class="block">
+                                <span class="text-xs text-coastal-light">Abw. Endreinigung (€, optional)</span>
+                                <input type="text" data-seasons-calendar-target="fieldCleaning" placeholder="75.00" class="w-full px-3 py-2 rounded-lg bg-white border border-sand-warm text-sm text-coastal">
+                            </label>
+                            <label class="block">
+                                <span class="text-xs text-coastal-light">Aufbettung / Person / Nacht (€, optional)</span>
+                                <input type="text" data-seasons-calendar-target="fieldExtraBed" placeholder="30.00" class="w-full px-3 py-2 rounded-lg bg-white border border-sand-warm text-sm text-coastal">
+                            </label>
+                            <label class="block">
+                                <span class="text-xs text-coastal-light">Mindestaufenthalt (Nächte, optional)</span>
+                                <input type="number" min="1" step="1" data-seasons-calendar-target="fieldMinStay" placeholder="z.B. 7" class="w-full px-3 py-2 rounded-lg bg-white border border-sand-warm text-sm text-coastal">
+                            </label>
+                            <div class="sm:col-span-2 flex flex-wrap items-center gap-2">
+                                <button type="submit" class="text-sm px-5 py-2.5 rounded-full bg-olive text-white hover:bg-olive-dark">Speichern</button>
+                                <button type="button" data-action="seasons-calendar#hideForm" class="text-sm px-5 py-2.5 rounded-full border border-sand-warm text-coastal hover:bg-white">Abbrechen</button>
+                                <button type="button" data-seasons-calendar-target="deleteButton" data-action="seasons-calendar#deleteSeason" class="text-sm px-5 py-2.5 rounded-full border border-red-200 text-red-700 hover:bg-red-50 hidden">Löschen</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+{% endblock %}

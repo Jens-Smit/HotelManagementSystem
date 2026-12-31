@@ -17,7 +17,8 @@ class PasswordService
         private readonly UserPasswordHasherInterface $passwordHasher,
         private readonly MailerInterface $mailer,
         private readonly string $frontendUrl = 'http://localhost:3000',
-        private readonly int $resetTtlSeconds = 3600
+        private readonly int $resetTtlSeconds = 3600,
+        private readonly string $fromEmail = 'noreply@localhost',
     ) {}
 
     /**
@@ -103,7 +104,7 @@ class PasswordService
         $resetUrl = sprintf('%s/reset-password?token=%s', rtrim($this->frontendUrl, '/'), $token);
 
         $email = (new Email())
-            ->from('webmaster@jenssmit.de')
+            ->from(new \Symfony\Component\Mime\Address($this->fromEmail))
             ->to($user->getEmail())
             ->subject('Passwort zurücksetzen')
             ->html(sprintf(

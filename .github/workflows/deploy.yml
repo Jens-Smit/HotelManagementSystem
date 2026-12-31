@@ -1,0 +1,448 @@
+name: Deploy to IONOS
+
+# Deployment nur auf dem Produktionsbranch (DEPLOY_BRANCH, Standard main)
+# oder per manuellem Start. Kein Deployment für Feature-Branch-Pushes.
+# Verwendet ausschließlich GitHub Repository Secrets (kein Environment).
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Deployment-Sperre: nie zwei Deployments parallel, wartende Läufe bleiben queued.
+concurrency:
+  group: ionos-production-deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  PROJECT_ROOT: ${{ vars.IONOS_PROJECT_ROOT || secrets.IONOS_SFTP_TARGET }}
+  PHP_BIN: ${{ vars.IONOS_PHP_BIN || 'php' }}
+  APP_BASE_URL: ${{ vars.APP_BASE_URL }}
+  DEPLOY_BRANCH: ${{ vars.DEPLOY_BRANCH || 'main' }}
+  PHP_VERSION: ${{ vars.PHP_VERSION || '8.2' }}
+  TZ: ${{ vars.TIMEZONE || 'Europe/Berlin' }}
+
+jobs:
+  deploy:
+    name: SFTP Deploy + SSH Release (IONOS)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Auf erfolgreiche CI des Commits warten (Gate)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          SHA='${{ github.sha }}'
+          echo "Warte auf CI (Symfony Tests) für Commit $SHA ..."
+          for i in $(seq 1 90); do
+            RUN_JSON=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "Symfony Tests" --commit "$SHA" --json databaseId,status,conclusion --limit 1 2>/dev/null || echo '[]')
+            if [ "$(printf '%s' "$RUN_JSON" | jq 'length')" -gt 0 ]; then
+              STATUS=$(printf '%s' "$RUN_JSON" | jq -r '.[0].status')
+              CONCLUSION=$(printf '%s' "$RUN_JSON" | jq -r '.[0].conclusion // ""')
+              if [ "$STATUS" = "completed" ]; then
+                if [ "$CONCLUSION" = "success" ]; then
+                  echo "CI erfolgreich für $SHA - Deployment wird fortgesetzt."
+                  exit 0
+                fi
+                echo "::error::CI für $SHA endete mit '$CONCLUSION'. Deployment abgebrochen."
+                exit 1
+              fi
+            fi
+            sleep 20
+          done
+          echo "::error::Keine erfolgreiche CI für Commit $SHA gefunden (Timeout). Erst pushen (CI laeuft) und erneut starten."
+          exit 1
+
+      - name: Pflicht-Konfiguration pruefen (Repository Secrets und Variables)
+        env:
+          IONOS_SSH_HOST: ${{ secrets.IONOS_SSH_HOST }}
+          IONOS_SSH_USER: ${{ secrets.IONOS_SSH_USER }}
+          IONOS_SSH_PRIVATE_KEY: ${{ secrets.IONOS_SSH_PRIVATE_KEY }}
+          IONOS_SSH_HOST_KEY: ${{ secrets.IONOS_SSH_HOST_KEY }}
+          APP_SECRET: ${{ secrets.APP_SECRET }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          MAILER_DSN: ${{ secrets.MAILER_DSN }}
+        run: |
+          set -euo pipefail
+          missing=0
+          check() {
+            if [ -z "${1:-}" ]; then
+              echo "::error::$2 ist nicht gesetzt."
+              missing=1
+            fi
+          }
+          check "$IONOS_SSH_HOST" "Secret IONOS_SSH_HOST"
+          check "$IONOS_SSH_USER" "Secret IONOS_SSH_USER"
+          check "$IONOS_SSH_PRIVATE_KEY" "Secret IONOS_SSH_PRIVATE_KEY"
+          check "$IONOS_SSH_HOST_KEY" "Secret IONOS_SSH_HOST_KEY"
+          check "$APP_SECRET" "Secret APP_SECRET"
+          check "$DATABASE_URL" "Secret DATABASE_URL"
+          check "$MAILER_DSN" "Secret MAILER_DSN"
+          check "$PROJECT_ROOT" "Variable IONOS_PROJECT_ROOT"
+          check "$APP_BASE_URL" "Variable APP_BASE_URL"
+          if [ "$missing" -ne 0 ]; then
+            echo "::error::Deployment abgebrochen: Pflichtwerte fehlen (siehe docs/deployment/github-secrets.md)."
+            exit 1
+          fi
+          case "$PROJECT_ROOT" in
+            ""|"/") echo "::error::IONOS_PROJECT_ROOT ist ungueltig."; exit 1 ;;
+          esac
+          if [ ! "${PROJECT_ROOT#/}" = "$PROJECT_ROOT" ]; then
+            echo "::error::IONOS_PROJECT_ROOT muss ein absoluter Pfad sein (erhalten: nicht oeffentlich)."
+            exit 1
+          fi
+          echo "Konfiguration vollstaendig. Deployment-Commit: ${{ github.sha }}"
+
+      - name: Quellcode auschecken
+        uses: actions/checkout@v4
+
+      - name: Setup PHP (Build-Runner)
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          extensions: mbstring, xml, ctype, iconv, intl, pdo_mysql, gd, curl
+          coverage: none
+
+      - name: Composer-Manifest pruefen
+        run: composer validate --no-check-all --no-interaction
+
+      - name: Produktions-Abhaengigkeiten installieren (Composer --no-dev)
+        env:
+          APP_ENV: prod
+          APP_DEBUG: '0'
+          APP_SECRET: build-time-placeholder
+          DATABASE_URL: 'sqlite:///:memory:'
+        run: |
+          set -euo pipefail
+          touch .env
+          composer install --prefer-dist --no-dev --optimize-autoloader --no-progress --no-interaction
+
+      - name: Produktionsassets erstellen (asset-map:compile)
+        env:
+          APP_ENV: prod
+          APP_SECRET: build-time-placeholder
+          DATABASE_URL: 'sqlite:///:memory:'
+        run: php bin/console asset-map:compile --env=prod
+
+      - name: Build-Artefakt bereinigen (keine Dev-/Repo-Dateien, keine Secrets)
+        run: |
+          set -euo pipefail
+          rm -rf .git .github tests website docs .docker \
+                 phpunit.xml.dist phpunit.e2e.xml phpstan.dist.neon phpstan.neon \
+                 docker-compose.yaml Makefile README.md LICENSE .dockerignore .env
+          find . -name '.env*' -not -name '.env.local.example' -delete
+
+      - name: SSH-Zugang einrichten (Private Key + verifizierter Host-Key)
+        env:
+          IONOS_SSH_PRIVATE_KEY: ${{ secrets.IONOS_SSH_PRIVATE_KEY }}
+          IONOS_SSH_HOST_KEY: ${{ secrets.IONOS_SSH_HOST_KEY }}
+        run: |
+          set -euo pipefail
+          install -d -m 700 "$HOME/.ssh"
+          install -m 600 /dev/null "$HOME/.ssh/ionos_deploy_key"
+          printf '%s\n' "$IONOS_SSH_PRIVATE_KEY" > "$HOME/.ssh/ionos_deploy_key"
+          printf '%s\n' "$IONOS_SSH_HOST_KEY" > "$HOME/.ssh/known_hosts"
+          chmod 644 "$HOME/.ssh/known_hosts"
+
+      - name: SSH-Verbindung testen
+        env:
+          IONOS_SSH_HOST: ${{ secrets.IONOS_SSH_HOST }}
+          IONOS_SSH_PORT: ${{ secrets.IONOS_SSH_PORT || '22' }}
+          IONOS_SSH_USER: ${{ secrets.IONOS_SSH_USER }}
+        run: |
+          set -euo pipefail
+          ssh -i "$HOME/.ssh/ionos_deploy_key" \
+              -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20 \
+              -p "$IONOS_SSH_PORT" "$IONOS_SSH_USER@$IONOS_SSH_HOST" 'echo "SSH-Verbindung erfolgreich: $(hostname)"'
+
+      - name: Deployment-Pfad validieren (Schutz vor Loeschoperationen)
+        env:
+          IONOS_SSH_HOST: ${{ secrets.IONOS_SSH_HOST }}
+          IONOS_SSH_PORT: ${{ secrets.IONOS_SSH_PORT || '22' }}
+          IONOS_SSH_USER: ${{ secrets.IONOS_SSH_USER }}
+        run: |
+          set -euo pipefail
+          REMOTE_CHECK=$(ssh -i "$HOME/.ssh/ionos_deploy_key" -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            -p "$IONOS_SSH_PORT" "$IONOS_SSH_USER@$IONOS_SSH_HOST" "
+            ROOT='$PROJECT_ROOT'
+            if [ ! -d \"\$ROOT\" ]; then
+              echo 'missing'
+            elif [ -f \"\$ROOT/composer.json\" ]; then
+              echo 'existing'
+            elif [ -z \"\$(ls -A \"\$ROOT\")\" ]; then
+              echo 'empty'
+            else
+              echo 'foreign'
+            fi")
+          case "$REMOTE_CHECK" in
+            existing) echo "Deployment-Ziel bestaetigt: bestehende Installation in $PROJECT_ROOT" ;;
+            empty)    echo "Deployment-Ziel bestaetigt: leeres Verzeichnis $PROJECT_ROOT (Erstdeployment)" ;;
+            missing)
+              echo "::error::Deployment-Ziel $PROJECT_ROOT existiert nicht und wird nicht automatisch angelegt."
+              echo "::error::Verzeichnis gemaess docs/deployment/ionos-setup.md anlegen und erneut starten."
+              exit 1 ;;
+            foreign)
+              echo "::error::$PROJECT_ROOT enthaelt weder composer.json noch ist es leer. Abbruch zum Schutz der Daten."
+              exit 1 ;;
+          esac
+
+      - name: Server-Preflight (PHP-CLI, Erweiterungen, Schreibrechte, Console)
+        env:
+          IONOS_SSH_HOST: ${{ secrets.IONOS_SSH_HOST }}
+          IONOS_SSH_PORT: ${{ secrets.IONOS_SSH_PORT || '22' }}
+          IONOS_SSH_USER: ${{ secrets.IONOS_SSH_USER }}
+        run: |
+          set -euo pipefail
+          ssh -i "$HOME/.ssh/ionos_deploy_key" -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            -p "$IONOS_SSH_PORT" "$IONOS_SSH_USER@$IONOS_SSH_HOST" "
+            set -eu
+            PHP='$PHP_BIN'
+            echo \"PHP-CLI: \$PHP\"
+            \$PHP -v | head -1
+            for ext in pdo_mysql intl mbstring xml ctype iconv gd curl; do
+              \$PHP -m | grep -qi \"^\$ext\$\" || { echo \"::error::PHP-Erweiterung \$ext fehlt auf dem Server.\"; exit 1; }
+            done
+            echo 'PHP-Erweiterungen vollstaendig.'
+            # Schreibrechte im Projektverzeichnis
+            ROOT='$PROJECT_ROOT'
+            if [ \"\$(ls -A \"\$ROOT\" 2>/dev/null)\" != '' ]; then
+              touch \"\$ROOT/.write-test\" && rm -f \"\$ROOT/.write-test\" || {
+                echo '::error::Keine Schreibrechte in '\$ROOT; exit 1; }
+            fi
+            if [ -f \"\$ROOT/bin/console\" ]; then
+              cd \"\$ROOT\"
+              \$PHP bin/console --version >/dev/null || { echo '::error::Symfony Console ist nicht ausfuehrbar.'; exit 1; }
+              echo \"Symfony Console: \$(\$PHP bin/console --version)\"
+            else
+              echo 'bin/console noch nicht vorhanden (Erstdeployment) - Console-Check nach Upload.'
+            fi"
+
+      - name: lftp installieren
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp
+
+      - name: Dateien per SFTP uebertragen (Mirror, persistente Daten ausgeschlossen)
+        env:
+          IONOS_SFTP_HOST: ${{ secrets.IONOS_SFTP_HOST || secrets.IONOS_SSH_HOST }}
+          IONOS_SFTP_PORT: ${{ secrets.IONOS_SFTP_PORT || secrets.IONOS_SSH_PORT || '22' }}
+          IONOS_SFTP_USER: ${{ secrets.IONOS_SFTP_USER || secrets.IONOS_SSH_USER }}
+          IONOS_SFTP_TARGET: ${{ vars.IONOS_PROJECT_ROOT || secrets.IONOS_SFTP_TARGET }}
+        run: |
+          set -euo pipefail
+          lftp -u "$IONOS_SFTP_USER" "sftp://$IONOS_SFTP_HOST" -p "$IONOS_SFTP_PORT" <<EOF
+          set sftp:connect-program "ssh -a -x -i $HOME/.ssh/ionos_deploy_key -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$HOME/.ssh/known_hosts"
+          set net:max-retries 3
+          set net:timeout 30
+          mirror --reverse --delete --verbose \
+            --exclude-glob .env* \
+            --exclude config/jwt/ \
+            --exclude var/ \
+            --exclude public/uploads/ \
+            . "$IONOS_SFTP_TARGET"
+          quit
+          EOF
+
+      - name: Persistente Verzeichnisse sicherstellen und Dateirechte setzen
+        env:
+          IONOS_SSH_HOST: ${{ secrets.IONOS_SSH_HOST }}
+          IONOS_SSH_PORT: ${{ secrets.IONOS_SSH_PORT || '22' }}
+          IONOS_SSH_USER: ${{ secrets.IONOS_SSH_USER }}
+        run: |
+          set -euo pipefail
+          ssh -i "$HOME/.ssh/ionos_deploy_key" -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            -p "$IONOS_SSH_PORT" "$IONOS_SSH_USER@$IONOS_SSH_HOST" "
+            set -eu
+            cd '$PROJECT_ROOT'
+            mkdir -p var/cache var/log var/lock var/backups public/uploads config/jwt
+            chmod 700 config/jwt 2>/dev/null || true
+            find config/jwt -name '*.pem' -exec chmod 600 {} + 2>/dev/null || true
+            chmod 700 var
+            echo 'Persistente Verzeichnisse und Rechte gesetzt.'"
+
+      - name: Produktionskonfiguration aus Secrets erstellen (.env.local, SSH-STDIN)
+        env:
+          APP_SECRET: ${{ secrets.APP_SECRET }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          MAILER_DSN: ${{ secrets.MAILER_DSN }}
+          JWT_PASSPHRASE: ${{ secrets.JWT_PASSPHRASE }}
+          BOOKING_FAIL_STRATEGY: ${{ vars.BOOKING_FAIL_STRATEGY }}
+          CORS_ALLOW_ORIGIN: ${{ vars.CORS_ALLOW_ORIGIN }}
+          FRONTEND_URL: ${{ vars.FRONTEND_URL }}
+          IONOS_SSH_HOST: ${{ secrets.IONOS_SSH_HOST }}
+          IONOS_SSH_PORT: ${{ secrets.IONOS_SSH_PORT || '22' }}
+          IONOS_SSH_USER: ${{ secrets.IONOS_SSH_USER }}
+        run: |
+          set -euo pipefail
+          ENV_FILE="$RUNNER_TEMP/env.local.$$"
+          {
+            printf 'APP_ENV=prod\n'
+            printf 'APP_DEBUG=0\n'
+            printf 'APP_SECRET=%s\n' "$APP_SECRET"
+            printf 'DATABASE_URL=%s\n' "$DATABASE_URL"
+            printf 'MAILER_DSN=%s\n' "$MAILER_DSN"
+            printf 'HTTPS_ONLY=true\n'
+            printf 'SECURE_COOKIES=true\n'
+            printf 'LOCK_DSN=flock\n'
+            printf 'UPLOAD_DIRECTORY=public/uploads\n'
+            printf 'BOOKING_FAIL_STRATEGY=%s\n' "${BOOKING_FAIL_STRATEGY:-closed}"
+            [ -n "${CORS_ALLOW_ORIGIN:-}" ] && printf 'CORS_ALLOW_ORIGIN=%s\n' "$CORS_ALLOW_ORIGIN"
+            [ -n "${FRONTEND_URL:-}" ] && printf 'FRONTEND_URL=%s\n' "$FRONTEND_URL"
+            [ -n "$JWT_PASSPHRASE" ] && printf 'JWT_PASSPHRASE=%s\n' "$JWT_PASSPHRASE"
+          } > "$ENV_FILE"
+          chmod 600 "$ENV_FILE"
+          ssh -i "$HOME/.ssh/ionos_deploy_key" -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            -p "$IONOS_SSH_PORT" "$IONOS_SSH_USER@$IONOS_SSH_HOST" "
+            set -eu
+            cd '$PROJECT_ROOT'
+            umask 177
+            cat > .env.local.new
+            chmod 600 .env.local.new
+            mv .env.local.new .env.local
+            echo '.env.local aktualisiert (0600).'" < "$ENV_FILE"
+          rm -f "$ENV_FILE"
+
+      - name: Produktionskonfiguration validieren
+        env:
+          IONOS_SSH_HOST: ${{ secrets.IONOS_SSH_HOST }}
+          IONOS_SSH_PORT: ${{ secrets.IONOS_SSH_PORT || '22' }}
+          IONOS_SSH_USER: ${{ secrets.IONOS_SSH_USER }}
+        run: |
+          set -euo pipefail
+          ssh -i "$HOME/.ssh/ionos_deploy_key" -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            -p "$IONOS_SSH_PORT" "$IONOS_SSH_USER@$IONOS_SSH_HOST" "
+            set -eu
+            cd '$PROJECT_ROOT'
+            for key in APP_ENV APP_DEBUG APP_SECRET DATABASE_URL MAILER_DSN; do
+              grep -qE \"^\$key=.+\" .env.local || { echo \"::error::\$key fehlt in .env.local.\"; exit 1; }
+            done
+            grep -q '^APP_ENV=prod' .env.local
+            grep -q '^APP_DEBUG=0' .env.local
+            echo 'Produktionskonfiguration (APP_ENV, APP_DEBUG, APP_SECRET, DATABASE_URL, MAILER_DSN) valide.'"
+
+      - name: JWT-Schluessel sicherstellen
+        env:
+          JWT_PASSPHRASE: ${{ secrets.JWT_PASSPHRASE }}
+          IONOS_SSH_HOST: ${{ secrets.IONOS_SSH_HOST }}
+          IONOS_SSH_PORT: ${{ secrets.IONOS_SSH_PORT || '22' }}
+          IONOS_SSH_USER: ${{ secrets.IONOS_SSH_USER }}
+        run: |
+          set -euo pipefail
+          ssh -i "$HOME/.ssh/ionos_deploy_key" -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            -p "$IONOS_SSH_PORT" "$IONOS_SSH_USER@$IONOS_SSH_HOST" "
+            set -eu
+            cd '$PROJECT_ROOT'
+            PHP='$PHP_BIN'
+            if [ ! -f config/jwt/private.pem ] || [ ! -f config/jwt/public.pem ]; then
+              if [ -n '${JWT_PASSPHRASE:+set}' ]; then
+                echo 'JWT-Schluessel fehlen - erzeuge KeyPair aus Secret JWT_PASSPHRASE.'
+                \$PHP bin/console lexik:jwt:generate-keypair --no-interaction
+              else
+                echo '::error::JWT-Schluessel fehlen und Secret JWT_PASSPHRASE ist nicht gesetzt.'
+                exit 1
+              fi
+            fi
+            find config/jwt -name '*.pem' -exec chmod 600 {} +
+            echo 'JWT-Schluessel vorhanden.'"
+
+      - name: Datenbankverbindung pruefen (Doctrine)
+        env:
+          IONOS_SSH_HOST: ${{ secrets.IONOS_SSH_HOST }}
+          IONOS_SSH_PORT: ${{ secrets.IONOS_SSH_PORT || '22' }}
+          IONOS_SSH_USER: ${{ secrets.IONOS_SSH_USER }}
+        run: |
+          set -euo pipefail
+          ssh -i "$HOME/.ssh/ionos_deploy_key" -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            -p "$IONOS_SSH_PORT" "$IONOS_SSH_USER@$IONOS_SSH_HOST" "
+            set -eu
+            cd '$PROJECT_ROOT'
+            '$PHP_BIN' bin/console dbal:run-sql 'SELECT 1' --env=prod >/dev/null
+            echo 'Datenbankverbindung erfolgreich.'"
+
+      - name: Datenbankbackup vor Migration erstellen
+        env:
+          IONOS_SSH_HOST: ${{ secrets.IONOS_SSH_HOST }}
+          IONOS_SSH_PORT: ${{ secrets.IONOS_SSH_PORT || '22' }}
+          IONOS_SSH_USER: ${{ secrets.IONOS_SSH_USER }}
+        run: |
+          set -euo pipefail
+          ssh -i "$HOME/.ssh/ionos_deploy_key" -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            -p "$IONOS_SSH_PORT" "$IONOS_SSH_USER@$IONOS_SSH_HOST" "
+            set -eu
+            cd '$PROJECT_ROOT'
+            '$PHP_BIN' bin/console app:db-backup --keep=14 --env=prod"
+
+      - name: Symfony-Cache aktualisieren (clear ohne Warmup)
+        env:
+          IONOS_SSH_HOST: ${{ secrets.IONOS_SSH_HOST }}
+          IONOS_SSH_PORT: ${{ secrets.IONOS_SSH_PORT || '22' }}
+          IONOS_SSH_USER: ${{ secrets.IONOS_SSH_USER }}
+        run: |
+          set -euo pipefail
+          ssh -i "$HOME/.ssh/ionos_deploy_key" -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            -p "$IONOS_SSH_PORT" "$IONOS_SSH_USER@$IONOS_SSH_HOST" "
+            set -eu
+            cd '$PROJECT_ROOT'
+            '$PHP_BIN' bin/console cache:clear --no-warmup --env=prod"
+
+      - name: Datenbankmigrationen ausfuehren (Doctrine Migrations)
+        env:
+          IONOS_SSH_HOST: ${{ secrets.IONOS_SSH_HOST }}
+          IONOS_SSH_PORT: ${{ secrets.IONOS_SSH_PORT || '22' }}
+          IONOS_SSH_USER: ${{ secrets.IONOS_SSH_USER }}
+        run: |
+          set -euo pipefail
+          ssh -i "$HOME/.ssh/ionos_deploy_key" -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            -p "$IONOS_SSH_PORT" "$IONOS_SSH_USER@$IONOS_SSH_HOST" "
+            set -eu
+            cd '$PROJECT_ROOT'
+            '$PHP_BIN' bin/console doctrine:migrations:migrate --no-interaction --allow-no-migration --env=prod"
+
+      - name: Symfony-Cache Warmup (prod)
+        env:
+          IONOS_SSH_HOST: ${{ secrets.IONOS_SSH_HOST }}
+          IONOS_SSH_PORT: ${{ secrets.IONOS_SSH_PORT || '22' }}
+          IONOS_SSH_USER: ${{ secrets.IONOS_SSH_USER }}
+        run: |
+          set -euo pipefail
+          ssh -i "$HOME/.ssh/ionos_deploy_key" -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            -p "$IONOS_SSH_PORT" "$IONOS_SSH_USER@$IONOS_SSH_HOST" "
+            set -eu
+            cd '$PROJECT_ROOT'
+            '$PHP_BIN' bin/console cache:warmup --env=prod"
+
+      - name: Healthcheck nach Deployment
+        run: |
+          set -euo pipefail
+          curl -fsS --max-time 30 \
+            --retry 5 --retry-delay 5 --retry-connrefused --retry-all-errors \
+            "$APP_BASE_URL/health" | tee /tmp/health.json
+          grep -q '"status":"healthy"' /tmp/health.json || {
+            echo "::error::Healthcheck fehlgeschlagen: Status nicht 'healthy'."
+            exit 1
+          }
+
+      - name: Deployment dokumentieren (Server-Log und Workflow-Zusammenfassung)
+        env:
+          IONOS_SSH_HOST: ${{ secrets.IONOS_SSH_HOST }}
+          IONOS_SSH_PORT: ${{ secrets.IONOS_SSH_PORT || '22' }}
+          IONOS_SSH_USER: ${{ secrets.IONOS_SSH_USER }}
+        run: |
+          set -euo pipefail
+          DEPLOY_SHA='${{ github.sha }}'
+          DEPLOY_TIME=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          ssh -i "$HOME/.ssh/ionos_deploy_key" -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            -p "$IONOS_SSH_PORT" "$IONOS_SSH_USER@$IONOS_SSH_HOST" "
+            cd '$PROJECT_ROOT' && \
+            echo \"$DEPLOY_TIME $DEPLOY_SHA $DEPLOY_BRANCH\" >> var/deployments.log && \
+            chmod 600 var/deployments.log"
+          {
+            echo "## Deployment erfolgreich"
+            echo "- Commit: \`$DEPLOY_SHA\` (Branch \`$DEPLOY_BRANCH\`)"
+            echo "- Zeitpunkt: $DEPLOY_TIME"
+            echo "- Ziel: \`$PROJECT_ROOT\`"
+            echo "- Healthcheck: \`$APP_BASE_URL/health\` = healthy"
+          } >> "$GITHUB_STEP_SUMMARY"

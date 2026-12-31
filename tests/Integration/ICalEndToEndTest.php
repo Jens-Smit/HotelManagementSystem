@@ -23,7 +23,7 @@ use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
  *
  * Der iCal-Feed wird über den im Test-Env konfigurierten
  * http_client.mock_response_factory deterministisch geliefert
- * (tests/Fixtures/ical/booking_com_valid.ics: belegt 2025-03-20 bis 2025-03-23).
+ * (tests/Fixtures/ical/booking_com_valid.ics: belegt 2035-03-20 bis 2035-03-23).
  */
 class ICalEndToEndTest extends WebTestCase
 {
@@ -57,7 +57,7 @@ class ICalEndToEndTest extends WebTestCase
         $this->entityManager->persist($room);
         $this->entityManager->flush();
 
-        // 2. Cron-Sync importiert die externe Buchung (2025-03-20 bis 2025-03-23)
+        // 2. Cron-Sync importiert die externe Buchung (2035-03-20 bis 2035-03-23)
         $application = new Application($this->client->getKernel());
         $tester = new CommandTester($application->find('app:sync-calendars'));
         $tester->execute(['--room-id' => $room->getId()->toRfc4122(), '--force' => true]);
@@ -71,7 +71,7 @@ class ICalEndToEndTest extends WebTestCase
 
         // 3. Verfügbarkeits-API meldet den Zeitraum als belegt
         $this->client->request('GET', sprintf(
-            '/api/rooms/%s/availability?start_date=2025-03-21&end_date=2025-03-22&real_time=1',
+            '/api/rooms/%s/availability?start_date=2035-03-21&end_date=2035-03-22&real_time=1',
             $room->getId()->toRfc4122()
         ));
         $this->assertResponseStatusCodeSame(Response::HTTP_OK);
@@ -84,8 +84,8 @@ class ICalEndToEndTest extends WebTestCase
             'CONTENT_TYPE' => 'application/json',
         ], json_encode([
             'room_id' => $room->getId()->toRfc4122(),
-            'start_date' => '2025-03-22',
-            'end_date' => '2025-03-26',
+            'start_date' => '2035-03-22',
+            'end_date' => '2035-03-26',
             'guest_name' => 'Direktgast',
             'guest_email' => 'direkt@example.com',
             'guest_phone' => '+49123456789',
@@ -101,8 +101,8 @@ class ICalEndToEndTest extends WebTestCase
             'CONTENT_TYPE' => 'application/json',
         ], json_encode([
             'room_id' => $room->getId()->toRfc4122(),
-            'start_date' => '2025-03-23',
-            'end_date' => '2025-03-27',
+            'start_date' => '2035-03-23',
+            'end_date' => '2035-03-27',
             'guest_name' => 'Folgegast',
             'guest_email' => 'folge@example.com',
             'guest_phone' => '+49123456789',

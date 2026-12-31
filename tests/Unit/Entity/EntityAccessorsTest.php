@@ -27,6 +27,14 @@ class EntityAccessorsTest extends TestCase
         $room->setIcalUrlHomeaway('https://homeaway.example.com/feed.ics');
         $room->setLastSyncBooking(new \DateTime('2026-01-01'));
         $room->setLastSyncHomeaway(new \DateTime('2026-01-02'));
+        $room->setShortDescription('Kurze Beschreibung');
+        $room->setDescription('Ausführliche Beschreibung');
+        $room->setAmenities(['62 m²', 'Loggia']);
+        $room->setFeatures(['WLAN', 'Küche']);
+        $room->setImages(['https://example.com/1.jpg', 'https://example.com/2.jpg']);
+        $room->setSizeSqm(62);
+        $room->setCleaningFee('65.00');
+        $room->setFloor('1. Obergeschoss');
 
         $this->assertSame('Suite', $room->getName());
         $this->assertSame('suite', $room->getSlug());
@@ -37,6 +45,28 @@ class EntityAccessorsTest extends TestCase
         $this->assertSame('https://homeaway.example.com/feed.ics', $room->getIcalUrlHomeaway());
         $this->assertSame('2026-01-01', $room->getLastSyncBooking()->format('Y-m-d'));
         $this->assertSame('2026-01-02', $room->getLastSyncHomeaway()->format('Y-m-d'));
+        $this->assertSame('Kurze Beschreibung', $room->getShortDescription());
+        $this->assertSame('Ausführliche Beschreibung', $room->getDescription());
+        $this->assertSame(['62 m²', 'Loggia'], $room->getAmenities());
+        $this->assertSame(['WLAN', 'Küche'], $room->getFeatures());
+        $this->assertSame(['https://example.com/1.jpg', 'https://example.com/2.jpg'], $room->getImages());
+        $this->assertSame(62, $room->getSizeSqm());
+        $this->assertSame('65.00', $room->getCleaningFee());
+        $this->assertSame('1. Obergeschoss', $room->getFloor());
+    }
+
+    public function testRoomFrontendFieldsAreNullableByDefault(): void
+    {
+        $room = new Room();
+
+        $this->assertNull($room->getShortDescription());
+        $this->assertNull($room->getDescription());
+        $this->assertNull($room->getAmenities());
+        $this->assertNull($room->getFeatures());
+        $this->assertNull($room->getImages());
+        $this->assertNull($room->getSizeSqm());
+        $this->assertNull($room->getCleaningFee());
+        $this->assertNull($room->getFloor());
     }
 
     public function testAvailabilitySnapshotAccessors(): void
@@ -87,8 +117,7 @@ class EntityAccessorsTest extends TestCase
         $this->assertNull($user->getResetTokenHash());
         $this->assertFalse($user->verifyResetToken('plain-token'));
 
-        $user->eraseCredentials();
-        $this->addToAssertionCount(1);
+        $this->assertTrue((new \ReflectionMethod($user, 'eraseCredentials'))->isPublic());
     }
 
     public function testCategoryAccessors(): void

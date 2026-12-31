@@ -47,23 +47,38 @@ class SecurityHeadersListener implements EventSubscriberInterface
             );
         }
 
-        $csp = "default-src 'none'; " .
+        $baseCsp = "default-src 'none'; " .
            "img-src 'self' data: https:; " .
-           "font-src 'self'; " .
            "connect-src 'self'; " .
+           "media-src 'self'; " .
            "frame-ancestors 'none'; " .
            "base-uri 'self'; " .
            "form-action 'self'; ";
 
-        // PRÜFUNG: Ist es die API-Dokumentation?
-        if (str_starts_with($request->getPathInfo(), '/api/doc')) {
+        $path = $request->getPathInfo();
+
+        $websitePaths = ['/', '/login', '/register', '/reset-password', '/admin', '/admin/hilfe', '/guest/reservation'];
+
+        if (str_starts_with($path, '/api/doc')) {
             // Erlaube unsafe-inline NUR für die Doku
-            $csp .= "script-src 'self' 'unsafe-inline'; ";
-            $csp .= "style-src 'self' 'unsafe-inline'; ";
+            $csp = $baseCsp .
+                "font-src 'self'; " .
+                "script-src 'self' 'unsafe-inline'; " .
+                "style-src 'self' 'unsafe-inline'; ";
+        } elseif (\in_array($path, $websitePaths, true)) {
+            // Website pages use Google Fonts, inline scripts, an inline import map
+            // and the OpenStreetMap map excerpt on the arrival section.
+            $csp = $baseCsp .
+                "font-src 'self' https://fonts.gstatic.com; " .
+                "script-src 'self' 'unsafe-inline'; " .
+                "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " .
+                "frame-src https://www.openstreetmap.org; ";
         } else {
-            // Strenge Regeln für den Rest der App
-            $csp .= "script-src 'self'; ";
-            $csp .= "style-src 'self'; ";
+            // Strenge Regeln für den Rest der App (API etc.)
+            $csp = $baseCsp .
+                "font-src 'self'; " .
+                "script-src 'self'; " .
+                "style-src 'self'; ";
         }
 
         $response->headers->set('Content-Security-Policy', $csp);

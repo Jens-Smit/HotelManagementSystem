@@ -13,7 +13,7 @@ jobs:
 
     strategy:
       matrix:
-        php: ['8.2']
+        php: ['8.2', '8.4']
 
     services:
       mysql:
@@ -58,6 +58,10 @@ jobs:
       - name: Install dependencies
         run: composer install --prefer-dist --no-progress --no-interaction
 
+      - name: Composer Validate
+        if: matrix.php == '8.2'
+        run: composer validate --no-check-all --no-interaction
+
       - name: Create database
         run: php bin/console doctrine:database:create --env=test --if-not-exists
 
@@ -72,5 +76,41 @@ jobs:
           mkdir -p config/jwt
           php bin/console lexik:jwt:generate-keypair --overwrite --no-interaction
           
+      - name: Security Audit (Composer)
+        if: matrix.php == '8.2'
+        run: composer audit --no-dev --locked --no-interaction
+
+      - name: Run PHPStan (statische Analyse)
+        if: matrix.php == '8.2'
+        run: vendor/bin/phpstan analyse --no-progress
+
       - name: Run PHPUnit tests
         run: php bin/phpunit
+
+      - name: Install Chrome and ChromeDriver for E2E
+        if: matrix.php == '8.2'
+        run: |
+          set -euo pipefail
+          if ! command -v google-chrome >/dev/null; then
+            curl -fsSL -o /tmp/chrome.deb https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
+            sudo apt-get update -qq && sudo apt-get install -y -qq /tmp/chrome.deb
+          fi
+          MAJOR=$(google-chrome --version | grep -oE '[0-9]+' | head -1)
+          VERSION=$(curl -fsSL "https://googlechromelabs.github.io/chrome-for-testing/latest-versions-per-milestone-with-downloads.json" | python3 -c "import json,sys; print(json.load(sys.stdin)['milestones']['${MAJOR}']['version'])")
+          curl -fsSL -o /tmp/chromedriver.zip "https://storage.googleapis.com/chrome-for-testing-public/${VERSION}/linux64/chromedriver-linux64.zip"
+          unzip -q /tmp/chromedriver.zip -d /tmp
+          sudo install -m 755 /tmp/chromedriver-linux64/chromedriver /usr/local/bin/chromedriver
+          chromedriver --version
+
+      - name: Compile frontend assets for E2E
+        if: matrix.php == '8.2'
+        run: php bin/console asset-map:compile --env=test
+
+      - name: Run Panther E2E tests (browser booking flow)
+        if: matrix.php == '8.2'
+        env:
+          APP_ENV: test
+          DATABASE_URL: sqlite:///${{ github.workspace }}/var/test.db
+          PANTHER_CHROME_BINARY: /usr/bin/google-chrome
+        run: php bin/phpunit -c phpunit.e2e.xml
+

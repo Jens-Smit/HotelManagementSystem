@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 64" role="img" aria-label="YourTrip – Deine Reise. Dein Weg.">
+  <g fill="none" stroke="#173b4a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M32 58s24-21.3 24-41a24 24 0 1 0-48 0c0 19.7 24 41 24 41z" fill="#e7b66b" fill-opacity="0.15"/>
+    <path d="M32 58s24-21.3 24-41a24 24 0 1 0-48 0c0 19.7 24 41 24 41z"/>
+    <circle cx="32" cy="17" r="8.5"/>
+  </g>
+  <text x="68" y="38" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="28" font-weight="800" letter-spacing="-0.5" fill="#173b4a">YourTrip</text>
+  <text x="69" y="52" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="9.5" font-weight="500" letter-spacing="2.6" fill="#5d6a72">DEINE REISE. DEIN WEG.</text>
+</svg>

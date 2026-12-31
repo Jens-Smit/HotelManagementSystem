@@ -56,7 +56,7 @@ class PostControllerTest extends WebTestCase
         parent::tearDown();
     }
 
-    private function createAndPersistUser(string $email = null): User
+    private function createAndPersistUser(?string $email = null): User
     {
         $email = $email ?? 'user_' . uniqid() . '@example.com';
 
@@ -511,7 +511,8 @@ class PostControllerTest extends WebTestCase
         $this->client->loginUser($user);
 
         $tmp = tempnam(sys_get_temp_dir(), 'media');
-        file_put_contents($tmp, 'test media content');
+        $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==');
+        file_put_contents($tmp, $png);
         $uploaded = new UploadedFile(
             $tmp,
             'media.jpg',

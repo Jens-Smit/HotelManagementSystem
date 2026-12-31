@@ -6,6 +6,7 @@ namespace App\Command;
 use App\Repository\RoomRepository;
 use App\Service\ICalSyncService;
 use Psr\Log\LoggerInterface;
+use Symfony\Component\Lock\LockFactory;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
@@ -15,7 +16,7 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 
 #[AsCommand(
     name: 'app:sync-calendars',
-    description: 'Sync external calendars from Booking.com and HomeAway',
+    description: 'Sync external calendars from Booking.com, HomeAway and Google Calendar',
 )]
 class SyncCalendarsCommand extends Command
 {
@@ -23,6 +24,7 @@ class SyncCalendarsCommand extends Command
         private RoomRepository $roomRepository,
         private ICalSyncService $icalSyncService,
         private LoggerInterface $logger,
+        private ?LockFactory $lockFactory = null,
     ) {
         parent::__construct();
     }
@@ -45,6 +47,24 @@ class SyncCalendarsCommand extends Command
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
+    {
+        $io = new SymfonyStyle($input, $output);
+
+        $lock = $this->lockFactory?->createLock('app-maintenance-sync-calendars', 600);
+        if ($lock !== null && !$lock->acquire()) {
+            $io->note('Ein anderer Lauf ist bereits aktiv - nichts zu tun.');
+
+            return Command::SUCCESS;
+        }
+
+        try {
+            return $this->executeSync($input, $output);
+        } finally {
+            $lock?->release();
+        }
+    }
+
+    private function executeSync(InputInterface $input, OutputInterface $output): int
     {
         $io = new SymfonyStyle($input, $output);
         $startTime = microtime(true);
@@ -77,7 +97,7 @@ class SyncCalendarsCommand extends Command
             try {
                 // Skip if recently synced (unless forced)
                 if (!$input->getOption('force')) {
-                    $lastSync = $room->getLastSyncBooking() ?? $room->getLastSyncHomeaway();
+                    $lastSync = $room->getLastSyncBooking() ?? $room->getLastSyncHomeaway() ?? $room->getLastSyncGoogle();
                     if ($lastSync && $lastSync > new \DateTime('-15 minutes')) {
                         $stats['skipped']++;
                         $io->progressAdvance();

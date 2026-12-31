@@ -29,8 +29,8 @@ class ICalSyncServiceTest extends TestCase
 
         $this->assertStringContainsString('BEGIN:VCALENDAR', $icalContent);
         $this->assertStringContainsString('test-booking-1@booking.com', $icalContent);
-        $this->assertStringContainsString('20250320', $icalContent);
-        $this->assertStringContainsString('20250323', $icalContent);
+        $this->assertStringContainsString('20350320', $icalContent);
+        $this->assertStringContainsString('20350323', $icalContent);
     }
 
     public function testFetchAndParseICalReturnsEvents(): void
@@ -55,22 +55,58 @@ class ICalSyncServiceTest extends TestCase
 
         $available = $service->checkAvailability(
             'https://example.com/booking.ics',
-            new \DateTime('2025-03-21'),
-            new \DateTime('2025-03-22')
+            new \DateTime('2035-03-21'),
+            new \DateTime('2035-03-22')
         );
 
         $this->assertFalse($available, 'Der Zeitraum überschneidet sich mit der externen Buchung');
+    }
+
+    public function testCheckAvailabilityDetectsConflictInLaterEventOfMultiEventFeed(): void
+    {
+        // HomeAway-Fixture mit zwei Events: Konflikt liegt im zweiten Event
+        $service = new ICalSyncService(
+            $this->createMock(BookingRepository::class),
+            $this->createMock(EntityManagerInterface::class),
+            new NullLogger(),
+            $this->createMock(\App\Service\SettingsService::class),
+            new MockHttpClient(fn () => new MockResponse($this->homeawayFixtureContent()))
+        );
+
+        $available = $service->checkAvailability(
+            'https://homeaway.example.com/feed.ics',
+            new \DateTime('2025-05-02'),
+            new \DateTime('2025-05-03')
+        );
+
+        $this->assertFalse($available, 'Konflikt im zweiten Event muss erkannt werden');
+
+        $available = $service->checkAvailability(
+            'https://homeaway.example.com/feed.ics',
+            new \DateTime('2025-04-13'),
+            new \DateTime('2025-04-15')
+        );
+
+        $this->assertFalse($available, 'Konflikt im ersten Event muss erkannt werden');
+
+        $available = $service->checkAvailability(
+            'https://homeaway.example.com/feed.ics',
+            new \DateTime('2025-06-01'),
+            new \DateTime('2025-06-05')
+        );
+
+        $this->assertTrue($available, 'Freier Zeitraum bleibt verfügbar');
     }
 
     public function testCheckAvailabilityAllowsAdjacentDates(): void
     {
         $service = $this->createServiceWithFixtureFeed();
 
-        // Check-out am 2025-03-23 = neuer Check-in, keine Überschneidung
+        // Check-out am 2035-03-23 = neuer Check-in, keine Überschneidung
         $available = $service->checkAvailability(
             'https://example.com/booking.ics',
-            new \DateTime('2025-03-23'),
-            new \DateTime('2025-03-25')
+            new \DateTime('2035-03-23'),
+            new \DateTime('2035-03-25')
         );
 
         $this->assertTrue($available, 'Angrenzende Termine dürfen keinen Konflikt erzeugen');
@@ -105,6 +141,7 @@ class ICalSyncServiceTest extends TestCase
             $this->createMock(BookingRepository::class),
             $this->createMock(EntityManagerInterface::class),
             new NullLogger(),
+            $this->createMock(\App\Service\SettingsService::class),
             $httpClient
         );
     }
@@ -123,22 +160,38 @@ class ICalSyncServiceTest extends TestCase
         $bookingRepository->method('findOneBy')->willReturn(null);
 
         $entityManager = $this->createMock(EntityManagerInterface::class);
-        $entityManager->expects($this->once())->method('persist')->with(self::isInstanceOf(\App\Entity\Booking::class));
+        $entityManager->expects($this->exactly(2))->method('persist')->with(self::isInstanceOf(\App\Entity\Booking::class));
         $entityManager->expects($this->once())->method('flush');
 
         $service = new ICalSyncService(
             $bookingRepository,
             $entityManager,
             new NullLogger(),
-            new MockHttpClient(new MockResponse($this->fixtureContent()))
+            $this->createMock(\App\Service\SettingsService::class),
+            new MockHttpClient(new MockResponse($this->homeawayFixtureContent()))
         );
 
         $newBookings = $service->syncRoomCalendar($room);
 
-        $this->assertCount(1, $newBookings);
-        $this->assertSame('homeaway', $newBookings[0]->getSource());
-        $this->assertSame('Test Guest', $newBookings[0]->getGuestName());
+        // Beide Events des echten HomeAway-Formats (SUMMARY ohne Gastnamen, teils ohne STATUS)
+        $this->assertCount(2, $newBookings);
+        foreach ($newBookings as $booking) {
+            $this->assertSame('homeaway', $booking->getSource());
+            $this->assertSame('External Guest', $booking->getGuestName());
+            $this->assertSame('confirmed', $booking->getStatus());
+        }
         $this->assertNotNull($room->getLastSyncHomeaway());
+        $this->assertNull($room->getLastSyncErrorHomeaway());
+    }
+
+    private function homeawayFixtureContent(): string
+    {
+        $content = file_get_contents(__DIR__ . '/../../Fixtures/ical/homeaway_valid.ics');
+        if ($content === false) {
+            $this->fail('Could not read HomeAway iCal fixture file');
+        }
+
+        return $content;
     }
 
     public function testSyncSkipsCancelledEvents(): void
@@ -160,6 +213,7 @@ class ICalSyncServiceTest extends TestCase
             $bookingRepository,
             $entityManager,
             new NullLogger(),
+            $this->createMock(\App\Service\SettingsService::class),
             new MockHttpClient(new MockResponse($this->fixtureWith('STATUS:CANCELLED')))
         );
 
@@ -181,11 +235,12 @@ class ICalSyncServiceTest extends TestCase
         $entityManager = $this->createMock(EntityManagerInterface::class);
         $entityManager->expects($this->never())->method('persist');
 
-        $content = "BEGIN:VCALENDAR\nVERSION:2.0\nBEGIN:VEVENT\nUID:no-dtend@booking.com\nDTSTART;VALUE=DATE:20250320\nEND:VEVENT\nEND:VCALENDAR";
+        $content = "BEGIN:VCALENDAR\nVERSION:2.0\nBEGIN:VEVENT\nUID:no-dtend@booking.com\nDTSTART;VALUE=DATE:20350320\nEND:VEVENT\nEND:VCALENDAR";
         $service = new ICalSyncService(
             $bookingRepository,
             $entityManager,
             new NullLogger(),
+            $this->createMock(\App\Service\SettingsService::class),
             new MockHttpClient(new MockResponse($content))
         );
 
@@ -203,6 +258,15 @@ class ICalSyncServiceTest extends TestCase
         $room->setIcalUrlBooking('https://booking.example.com/feed.ics');
 
         $existing = new \App\Entity\Booking();
+        $existing->setRoom($room);
+        $existing->setStartDate(new \DateTime('2035-03-20'));
+        $existing->setEndDate(new \DateTime('2035-03-23'));
+        $existing->setGuestName('External Guest');
+        $existing->setGuestEmail('external@booking_com.com');
+        $existing->setTotalPrice('0.0');
+        $existing->setSource('booking_com');
+        $existing->setStatus('confirmed');
+        $existing->setExternalId('test-booking-1@booking.com');
         $bookingRepository = $this->createMock(BookingRepository::class);
         $bookingRepository->method('findOneBy')->willReturn($existing);
 
@@ -213,6 +277,7 @@ class ICalSyncServiceTest extends TestCase
             $bookingRepository,
             $entityManager,
             new NullLogger(),
+            $this->createMock(\App\Service\SettingsService::class),
             new MockHttpClient(new MockResponse($this->fixtureContent()))
         );
 
@@ -239,6 +304,7 @@ class ICalSyncServiceTest extends TestCase
             $bookingRepository,
             $entityManager,
             new NullLogger(),
+            $this->createMock(\App\Service\SettingsService::class),
             new MockHttpClient(new MockResponse($this->fixtureWith('SUMMARY:Reservation: Jane Smith')))
         );
 
@@ -262,11 +328,93 @@ class ICalSyncServiceTest extends TestCase
             $this->createMock(BookingRepository::class),
             $this->createMock(EntityManagerInterface::class),
             new NullLogger(),
+            $this->createMock(\App\Service\SettingsService::class),
             new MockHttpClient(new MockResponse('', ['http_code' => 500]))
         );
 
         $this->assertSame([], $service->syncRoomCalendar($room), 'Feed-Fehler darf keine Exception nach aussen geben');
         $this->assertNull($room->getLastSyncHomeaway(), 'Bei Fehler darf kein Sync-Zeitstempel gesetzt werden');
+    }
+
+    public function testSyncRoomCalendarImportsFromGoogle(): void
+    {
+        $room = new \App\Entity\Room();
+        $room->setName('R');
+        $room->setSlug('r-' . uniqid());
+        $room->setCapacity(2);
+        $room->setBasePrice('100.00');
+        $room->setIsActive(true);
+        $room->setIcalUrlGoogle('https://calendar.google.com/feed.ics');
+
+        $bookingRepository = $this->createMock(BookingRepository::class);
+        $bookingRepository->method('findOneBy')->willReturn(null);
+
+        $entityManager = $this->createMock(EntityManagerInterface::class);
+        $entityManager->method('persist');
+        $entityManager->method('flush');
+
+        $content = file_get_contents(__DIR__ . '/../../Fixtures/ical/google_valid.ics');
+        $this->assertNotFalse($content);
+
+        $service = new ICalSyncService(
+            $bookingRepository,
+            $entityManager,
+            new NullLogger(),
+            $this->createMock(\App\Service\SettingsService::class),
+            new MockHttpClient(new MockResponse($content))
+        );
+
+        $newBookings = $service->syncRoomCalendar($room);
+
+        $this->assertCount(1, $newBookings);
+        $this->assertSame('google', $newBookings[0]->getSource());
+        $this->assertSame('Anna Beispiel', $newBookings[0]->getGuestName());
+        $this->assertSame('google-event-1@google.com', $newBookings[0]->getExternalId());
+        $this->assertNotNull($room->getLastSyncGoogle());
+        $this->assertNull($room->getLastSyncErrorGoogle());
+    }
+
+    public function testCancelledGoogleEventCancelsExistingBooking(): void
+    {
+        $room = new \App\Entity\Room();
+        $room->setName('R');
+        $room->setSlug('r-' . uniqid());
+        $room->setCapacity(2);
+        $room->setBasePrice('100.00');
+        $room->setIsActive(true);
+        $room->setIcalUrlGoogle('https://calendar.google.com/feed.ics');
+
+        $existing = new \App\Entity\Booking();
+        $existing->setRoom($room);
+        $existing->setStartDate(new \DateTime('2025-07-01'));
+        $existing->setEndDate(new \DateTime('2025-07-04'));
+        $existing->setGuestName('Anna Beispiel');
+        $existing->setGuestEmail('external@google.com');
+        $existing->setTotalPrice('0.0');
+        $existing->setSource('google');
+        $existing->setStatus('confirmed');
+        $existing->setExternalId('google-event-1@google.com');
+        $existing->setBookingHash(bin2hex(random_bytes(8)));
+
+        $bookingRepository = $this->createMock(BookingRepository::class);
+        $bookingRepository->method('findOneBy')->willReturn($existing);
+
+        $entityManager = $this->createMock(EntityManagerInterface::class);
+        $entityManager->expects($this->never())->method('persist');
+        $entityManager->method('flush');
+
+        $content = str_replace('STATUS:CONFIRMED', 'STATUS:CANCELLED', (string) file_get_contents(__DIR__ . '/../../Fixtures/ical/google_valid.ics'));
+
+        $service = new ICalSyncService(
+            $bookingRepository,
+            $entityManager,
+            new NullLogger(),
+            $this->createMock(\App\Service\SettingsService::class),
+            new MockHttpClient(new MockResponse($content))
+        );
+
+        $this->assertSame([], $service->syncRoomCalendar($room));
+        $this->assertSame('cancelled', $existing->getStatus());
     }
 
     private function fixtureContent(): string

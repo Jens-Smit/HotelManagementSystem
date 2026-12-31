@@ -36,7 +36,7 @@ class CategoryControllerTest extends WebTestCase
         parent::tearDown();
     }
 
-    private function createAndPersistUser(string $email = null): User
+    private function createAndPersistUser(?string $email = null): User
     {
         $email = $email ?? 'user_' . uniqid() . '@example.com';
 

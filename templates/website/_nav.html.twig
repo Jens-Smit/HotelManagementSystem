@@ -1,0 +1,52 @@
+{# Sticky-Navigation mit mobilen Menü und Login/Admin-Status #}
+<header id="navbar" data-controller="nav" class="fixed top-0 left-0 right-0 z-40 transition-all duration-300 py-4 px-4 sm:px-6 lg:px-10">
+    <div class="max-w-7xl mx-auto flex items-center justify-between">
+        <a href="{{ path('website_home') }}#start" class="flex items-center gap-3 group">
+            <div class="w-10 h-10 rounded-full bg-terracotta text-white flex items-center justify-center shadow-sm group-hover:bg-terracotta-dark transition-colors">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+                </svg>
+            </div>
+            <div class="leading-tight">
+                <span data-nav-target="brandTitle" class="block font-serif text-lg sm:text-xl font-semibold tracking-tight text-white transition-colors">Hansestadt Stralsund FeWo</span>
+                <span data-nav-target="brandSub" class="block text-[10px] uppercase tracking-[0.22em] text-white/80 font-medium transition-colors">Ferienwohnungen in der Altstadt</span>
+            </div>
+        </a>
+
+        <nav data-nav-target="links" class="hidden md:flex items-center gap-8 text-sm font-medium text-white/95 transition-colors" aria-label="Hauptnavigation">
+            <a href="{{ path('website_home') }}#objekt" class="hover:text-terracotta transition-colors">Das Objekt</a>
+            <a href="{{ path('website_home') }}#wohnungen" class="hover:text-terracotta transition-colors">Die Wohnungen</a>
+            <a href="{{ path('website_home') }}#anfahrt" class="hover:text-terracotta transition-colors">Anfahrt</a>
+            <a href="{{ path('website_home') }}#buchen" class="hover:text-terracotta transition-colors">Buchen &amp; Verfügbarkeit</a>
+        </nav>
+
+        <div class="flex items-center gap-3">
+            {# Login-Status: Elemente werden per Session-Controller je nach /api/me umgeschaltet #}
+            <div data-controller="session-nav" class="hidden sm:flex items-center gap-2">
+                <a href="{{ path('website_login') }}" data-session-nav-target="anon" class="text-sm font-medium text-white/95 hover:text-terracotta transition-colors px-3 py-2">Login</a>
+                <a href="{{ path('website_admin') }}" data-session-nav-target="user admin" class="hidden text-sm font-medium text-white/95 hover:text-terracotta transition-colors px-3 py-2">Admin</a>
+                <button type="button" data-session-nav-target="user" data-controller="logout" data-action="logout#logout" class="hidden text-sm font-medium text-white/95 hover:text-terracotta transition-colors px-3 py-2">Logout</button>
+            </div>
+
+            <a href="{{ path('website_home') }}#buchen" class="hidden sm:inline-flex items-center gap-2 bg-terracotta hover:bg-terracotta-dark text-white text-sm font-medium px-5 py-2.5 rounded-full shadow-sm hover:shadow-md transition-all duration-300">
+                Verfügbarkeit prüfen
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
+            </a>
+            <button type="button" data-action="nav#toggleMobileMenu" aria-label="Menü öffnen" class="md:hidden p-2.5 rounded-xl bg-white/90 text-coastal shadow-sm">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+            </button>
+        </div>
+    </div>
+
+    <div data-nav-target="mobileMenu" class="md:hidden hidden mt-3 max-w-7xl mx-auto bg-white rounded-2xl shadow-xl border border-sand-warm p-4 space-y-2">
+        <a href="{{ path('website_home') }}#objekt" data-action="nav#hideMobileMenu" class="block py-2.5 px-3 rounded-xl hover:bg-sand text-coastal font-medium">Das Objekt</a>
+        <a href="{{ path('website_home') }}#wohnungen" data-action="nav#hideMobileMenu" class="block py-2.5 px-3 rounded-xl hover:bg-sand text-coastal font-medium">Die Wohnungen</a>
+        <a href="{{ path('website_home') }}#anfahrt" data-action="nav#hideMobileMenu" class="block py-2.5 px-3 rounded-xl hover:bg-sand text-coastal font-medium">Anfahrt &amp; Lage</a>
+        <a href="{{ path('website_home') }}#buchen" data-action="nav#hideMobileMenu" class="block py-2.5 px-3 rounded-xl hover:bg-sand text-coastal font-medium">Buchen &amp; Verfügbarkeit</a>
+        <hr class="border-sand-warm">
+        <a href="{{ path('website_login') }}" data-session-nav-target="anon" class="block py-2.5 px-3 rounded-xl hover:bg-sand text-coastal font-medium">Login</a>
+        <a href="{{ path('website_register') }}" data-session-nav-target="anon" class="block py-2.5 px-3 rounded-xl hover:bg-sand text-coastal font-medium">Registrieren</a>
+        <a href="{{ path('website_admin') }}" data-session-nav-target="user admin" class="hidden block py-2.5 px-3 rounded-xl hover:bg-sand text-coastal font-medium">Admin-Bereich</a>
+        <button type="button" data-session-nav-target="user" data-controller="logout" data-action="logout#logout" class="hidden w-full text-left block py-2.5 px-3 rounded-xl hover:bg-sand text-coastal font-medium">Logout</button>
+    </div>
+</header>

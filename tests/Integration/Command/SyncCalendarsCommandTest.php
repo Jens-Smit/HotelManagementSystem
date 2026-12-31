@@ -47,8 +47,8 @@ class SyncCalendarsCommandTest extends WebTestCase
         $this->assertNotNull($imported, 'Die externe Buchung muss importiert worden sein');
         $this->assertSame('Test Guest', $imported->getGuestName());
         $this->assertSame('confirmed', $imported->getStatus());
-        $this->assertSame('2025-03-20', $imported->getStartDate()->format('Y-m-d'));
-        $this->assertSame('2025-03-23', $imported->getEndDate()->format('Y-m-d'));
+        $this->assertSame('2035-03-20', $imported->getStartDate()->format('Y-m-d'));
+        $this->assertSame('2035-03-23', $imported->getEndDate()->format('Y-m-d'));
         $this->assertNotNull($room->getLastSyncBooking(), 'Sync-Zeitstempel muss gesetzt sein');
     }
 

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="https://schema.phpunit.de/9.6/phpunit.xsd"
+         bootstrap="tests/bootstrap.php"
+         colors="true"
+         stopOnFailure="false"
+         failOnWarning="true"
+         failOnRisky="true"
+>
+    <php>
+        <env name="APP_ENV" value="test"/>
+        <env name="CORS_ALLOW_ORIGIN" value="*"/>
+        <env name="DATABASE_URL" value="sqlite:///%kernel.project_dir%/var/test.db"/>
+        <env name="LOCK_DSN" value="flock://%kernel.project_dir%/var/lock"/>
+        <env name="SYMFONY_DEPRECATIONS_HELPER" value="max[direct]=999999&amp;max[indirect]=999999"/>
+        <server name="KERNEL_CLASS" value="App\Kernel"/>
+        <!-- Panther: Chrome/Chromium + ChromeDriver müssen installiert sein -->
+        <server name="PANTHER_NO_SANDBOX" value="1"/>
+        <server name="PANTHER_CHROME_ARGUMENTS" value="--disable-dev-shm-usage"/>
+    </php>
+
+    <testsuites>
+        <testsuite name="E2E Tests">
+            <directory>tests/E2E</directory>
+        </testsuite>
+    </testsuites>
+</phpunit>
