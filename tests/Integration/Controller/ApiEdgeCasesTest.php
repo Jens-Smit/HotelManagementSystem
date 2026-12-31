@@ -107,6 +107,19 @@ class ApiEdgeCasesTest extends WebTestCase
         $this->assertNotSame('SicheresPasswort123!', $user->getPassword(), 'Passwort muss gehasht gespeichert werden');
     }
 
+    public function testRegisterIgnoresInvalidAccessTokenCookie(): void
+    {
+        $this->client->request('POST', '/api/register', [], [], [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_COOKIE' => 'BEARER=invalid-token',
+        ], json_encode([
+            'email' => 'cookie@example.com',
+            'password' => 'SicheresPasswort123!',
+        ]));
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_CREATED);
+    }
+
     public function testRegisterRejectsDuplicateEmail(): void
     {
         $passwordHasher = $this->client->getContainer()->get(UserPasswordHasherInterface::class);
@@ -131,9 +144,10 @@ class ApiEdgeCasesTest extends WebTestCase
 
     public function testProtectedEndpointRejectsInvalidToken(): void
     {
-        $this->client->request('GET', '/api/rooms', [], [], [
+        $this->client->request('POST', '/api/categories', [], [], [
+            'CONTENT_TYPE' => 'application/json',
             'HTTP_COOKIE' => 'BEARER=ungueltiger-token',
-        ]);
+        ], json_encode(['name' => 'Nicht erlaubt']));
 
         $this->assertResponseStatusCodeSame(Response::HTTP_UNAUTHORIZED);
     }

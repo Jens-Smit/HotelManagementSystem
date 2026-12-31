@@ -245,6 +245,7 @@ class BookingControllerTest extends WebTestCase
 
         $user = new User();
         $user->setEmail('testuser@example.com');
+        $user->setRoles(['ROLE_ADMIN']);
         $hashedPassword = $passwordHasher->hashPassword($user, 'password123');
         $user->setPassword($hashedPassword);
 

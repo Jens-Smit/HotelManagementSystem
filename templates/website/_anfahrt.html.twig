@@ -1,0 +1,81 @@
+{# Anfahrt & Lage – OpenStreetMap-Kartenausschnitt statt externer Karten-Links (datenschutzfreundlich, keine Cookies Dritter) #}
+<section id="anfahrt" class="py-20 sm:py-24 px-4 sm:px-6 lg:px-10 bg-white border-y border-sand-warm">
+    <div class="max-w-7xl mx-auto">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-14 items-start">
+            <div>
+                <span class="text-xs uppercase tracking-[0.22em] text-olive font-semibold">Anfahrt &amp; Lage</span>
+                <h2 class="font-serif text-3xl sm:text-4xl lg:text-5xl text-coastal leading-tight mt-3 mb-5">So finden Sie uns in der Altstadt</h2>
+                <p class="text-coastal-light leading-relaxed mb-3">
+                    Unser Haus liegt in der Badstüber Straße 11a, 18439 Stralsund – unmittelbar am Verlauf der mittelalterlichen Stadtmauer und nur wenige Gehminuten vom Alten Markt und dem Stadthafen entfernt.
+                </p>
+                <p class="text-coastal-light leading-relaxed mb-8">
+                    Die Stralsunder Altstadt gehört zum UNESCO-Weltkulturerbe. Ihr kostenfreier PKW-Stellplatz befindet sich direkt am Haus, die Anfahrt mit dem Auto bis zur Wohnung ist möglich.
+                </p>
+                <p class="text-sm text-coastal-light leading-relaxed">
+                    Navigationsziel: <strong class="text-coastal">Badstüber Straße 11a, 18439 Stralsund</strong>
+                </p>
+            </div>
+
+            <div class="space-y-4">
+                <figure class="bg-sand rounded-2xl border border-sand-warm overflow-hidden shadow-sm">
+                    <iframe
+                        src="https://www.openstreetmap.org/export/embed.html?bbox=13.0899%2C54.3088%2C13.1019%2C54.3158&amp;layer=mapnik&amp;marker=54.3123185%2C13.0959079"
+                        class="w-full h-64 sm:h-72 border-0"
+                        loading="lazy"
+                        title="Kartenausschnitt: Badstüber Straße 11a, Stralsund (OpenStreetMap)"
+                        referrerpolicy="no-referrer"></iframe>
+                    <figcaption class="px-4 py-2 text-xs text-coastal-light">
+                        &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" class="underline underline-offset-2 hover:text-terracotta">OpenStreetMap</a>-Mitwirkende, ODbL 1.0
+                    </figcaption>
+                </figure>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div class="bg-sand rounded-2xl border border-sand-warm p-5 sm:p-6">
+                        <h3 class="font-semibold text-coastal mb-1.5">Mit dem Auto</h3>
+                        <p class="text-sm text-coastal-light leading-relaxed">
+                            Über die A 20 bis zur Abfahrt Stralsund, dann auf der B 105/B 96 Richtung Altstadt/Stadtmitte.
+                        </p>
+                    </div>
+                    <div class="bg-sand rounded-2xl border border-sand-warm p-5 sm:p-6">
+                        <h3 class="font-semibold text-coastal mb-1.5">Mit der Bahn</h3>
+                        <p class="text-sm text-coastal-light leading-relaxed">
+                            Vom Hauptbahnhof Stralsund laufen Sie in rund 15 Minuten durch die historische Altstadt bis zur Badstüberstraße.
+                        </p>
+                    </div>
+                    <div class="bg-sand rounded-2xl border border-sand-warm p-5 sm:p-6">
+                        <h3 class="font-semibold text-coastal mb-1.5">Mit dem Schiff</h3>
+                        <p class="text-sm text-coastal-light leading-relaxed">
+                            Der Stadthafen mit Anlegestellen für Sportboote liegt nur wenige Gehminuten von der Wohnung entfernt.
+                        </p>
+                    </div>
+                    <div class="bg-sand rounded-2xl border border-sand-warm p-5 sm:p-6">
+                        <h3 class="font-semibold text-coastal mb-1.5">Rügen, Hiddensee &amp; Darß</h3>
+                        <p class="text-sm text-coastal-light leading-relaxed">
+                            Über die Strelasundquerung oder mit der Fähre Stralsund–Altefähr; Hiddensee und der Darß sind auch ohne Auto erreichbar.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="mt-16 lg:mt-20 border-t border-sand-warm pt-10 sm:pt-12">
+            <span class="text-xs uppercase tracking-[0.22em] text-olive font-semibold">Partner &amp; Entwickler</span>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-5 mt-6">
+                <a href="https://your-trip.eu/" target="_blank" rel="noopener noreferrer"
+                   class="group flex flex-col items-center justify-center gap-4 bg-sand hover:bg-sand-warm border border-sand-warm rounded-2xl px-6 py-8 transition-colors duration-300">
+                    <img src="{{ asset('images/partners/your-trip.svg') }}" alt="YourTrip – Deine Reise. Dein Weg." class="h-10 w-auto" loading="lazy">
+                    <span class="text-xs text-coastal-light">Reiseportal für Deutschland</span>
+                </a>
+                <a href="https://visiongastro.de/" target="_blank" rel="noopener noreferrer"
+                   class="group flex flex-col items-center justify-center gap-4 bg-coastal hover:bg-olive border border-coastal rounded-2xl px-6 py-8 transition-colors duration-300">
+                    <img src="{{ asset('images/partners/visiongastro.png') }}" alt="Vision Gastro" class="h-9 w-auto" loading="lazy">
+                    <span class="text-xs text-white/80">Portal für Gastronomie &amp; Hotellerie</span>
+                </a>
+                <a href="https://jenssmit.de/" target="_blank" rel="noopener noreferrer"
+                   class="group flex flex-col items-center justify-center gap-4 bg-sand hover:bg-sand-warm border border-sand-warm rounded-2xl px-6 py-8 transition-colors duration-300">
+                    <img src="{{ asset('images/partners/jenssmit.svg') }}" alt="Jens Smit – Softwareentwicklung" class="h-11 w-11 rounded-xl" loading="lazy">
+                    <span class="text-xs text-coastal-light">Entwicklung &amp; Betrieb dieser Software</span>
+                </a>
+            </div>
+        </div>
+    </div>
+</section>

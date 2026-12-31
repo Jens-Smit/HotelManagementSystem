@@ -32,7 +32,9 @@ class PasswordServiceTest extends TestCase
             $this->em,
             $this->passwordHasher,
             $this->mailer,
-            'http://localhost:3000'
+            'http://localhost:3000',
+            3600,
+            'noreply@example.de'
         );
     }
 

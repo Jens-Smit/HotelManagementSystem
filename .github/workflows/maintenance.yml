@@ -1,0 +1,177 @@
+name: Maintenance (IONOS)
+
+# Wiederkehrende Wartungsaufgaben auf dem IONOS-Webspace.
+# GitHub Actions Schedule ist kein Echtzeit-Scheduler: Jede Aufgabe ist idempotent
+# bzw. holt versäumte Laeufe beim naechsten Lauf nach (siehe docs/deployment/maintenance.md).
+on:
+  schedule:
+    - cron: "*/15 * * * *"   # Kalender-Sync, Zahlungen, Healthcheck
+    - cron: "35 3 * * *"     # Token-Bereinigung, taeglich
+  workflow_dispatch:
+    inputs:
+      task:
+        description: "Auszufuehrende Aufgabe (all = alle)"
+        type: choice
+        options:
+          - all
+          - sync-calendars
+          - process-payments
+          - purge-tokens
+          - healthcheck
+        default: all
+
+# Parallele Ausfuehrungen verhindern: Zahlungen, Erinnerungen und Stornierungen
+# duerfen nie doppelt laufen. Ein wartender Lauf bleibt in der Queue.
+concurrency:
+  group: ionos-maintenance
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  PROJECT_ROOT: ${{ vars.IONOS_PROJECT_ROOT || secrets.IONOS_SFTP_TARGET }}
+  PHP_BIN: ${{ vars.IONOS_PHP_BIN || 'php' }}
+  APP_BASE_URL: ${{ vars.APP_BASE_URL }}
+  TZ: ${{ vars.TIMEZONE || 'Europe/Berlin' }}
+
+jobs:
+  setup-ssh:
+    name: SSH-Zugang pruefen
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      ready: ${{ steps.check.outputs.ready }}
+    steps:
+      - name: Konfiguration pruefen
+        id: check
+        env:
+          IONOS_SSH_HOST: ${{ secrets.IONOS_SSH_HOST }}
+          IONOS_SSH_USER: ${{ secrets.IONOS_SSH_USER }}
+          IONOS_SSH_PRIVATE_KEY: ${{ secrets.IONOS_SSH_PRIVATE_KEY }}
+          IONOS_SSH_HOST_KEY: ${{ secrets.IONOS_SSH_HOST_KEY }}
+        run: |
+          set -euo pipefail
+          for pair in "IONOS_SSH_HOST=$IONOS_SSH_HOST" "IONOS_SSH_USER=$IONOS_SSH_USER" \
+                      "IONOS_SSH_PRIVATE_KEY=$IONOS_SSH_PRIVATE_KEY" "IONOS_SSH_HOST_KEY=$IONOS_SSH_HOST_KEY" \
+                      "IONOS_PROJECT_ROOT=$PROJECT_ROOT"; do
+            name="${pair%%=*}"
+            value="${pair#*=}"
+            if [ -z "$value" ]; then
+              echo "::error::$name ist nicht konfiguriert - Wartung kann nicht laufen."
+              exit 1
+            fi
+          done
+          install -d -m 700 "$HOME/.ssh"
+          install -m 600 /dev/null "$HOME/.ssh/ionos_deploy_key"
+          printf '%s\n' "$IONOS_SSH_PRIVATE_KEY" > "$HOME/.ssh/ionos_deploy_key"
+          printf '%s\n' "$IONOS_SSH_HOST_KEY" > "$HOME/.ssh/known_hosts"
+          chmod 644 "$HOME/.ssh/known_hosts"
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+
+  sync-calendars:
+    name: Kalender-Synchronisation (app:sync-calendars)
+    needs: setup-ssh
+    if: >-
+      needs.setup-ssh.outputs.ready == 'true' && (
+        (github.event_name == 'workflow_dispatch' && (github.event.inputs.task == 'all' || github.event.inputs.task == 'sync-calendars')) ||
+        (github.event_name == 'schedule' && github.event.schedule == '*/15 * * * *')
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: app:sync-calendars per SSH ausfuehren
+        env:
+          IONOS_SSH_HOST: ${{ secrets.IONOS_SSH_HOST }}
+          IONOS_SSH_PORT: ${{ secrets.IONOS_SSH_PORT || '22' }}
+          IONOS_SSH_USER: ${{ secrets.IONOS_SSH_USER }}
+        run: |
+          set -euo pipefail
+          ssh -i "$HOME/.ssh/ionos_deploy_key" -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            -p "$IONOS_SSH_PORT" "$IONOS_SSH_USER@$IONOS_SSH_HOST" "
+            set -eu
+            cd '$PROJECT_ROOT'
+            START=$(date +%s)
+            RC=0
+            APP_ENV=prod '$PHP_BIN' bin/console app:sync-calendars || RC=$?
+            echo 'Exit-Code: '$RC', Laufzeit: '$(( $(date +%s) - START ))'s'
+            exit $RC"
+
+  process-payments:
+    name: Zahlungsbearbeitung (app:process-payments)
+    needs: setup-ssh
+    if: >-
+      needs.setup-ssh.outputs.ready == 'true' && (
+        (github.event_name == 'workflow_dispatch' && (github.event.inputs.task == 'all' || github.event.inputs.task == 'process-payments')) ||
+        (github.event_name == 'schedule' && github.event.schedule == '*/15 * * * *')
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: app:process-payments per SSH ausfuehren
+        env:
+          IONOS_SSH_HOST: ${{ secrets.IONOS_SSH_HOST }}
+          IONOS_SSH_PORT: ${{ secrets.IONOS_SSH_PORT || '22' }}
+          IONOS_SSH_USER: ${{ secrets.IONOS_SSH_USER }}
+        run: |
+          set -euo pipefail
+          ssh -i "$HOME/.ssh/ionos_deploy_key" -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            -p "$IONOS_SSH_PORT" "$IONOS_SSH_USER@$IONOS_SSH_HOST" "
+            set -eu
+            cd '$PROJECT_ROOT'
+            START=$(date +%s)
+            RC=0
+            APP_ENV=prod '$PHP_BIN' bin/console app:process-payments || RC=$?
+            echo 'Exit-Code: '$RC', Laufzeit: '$(( $(date +%s) - START ))'s'
+            exit $RC"
+
+  purge-tokens:
+    name: Token-Bereinigung (app:purge-tokens)
+    needs: setup-ssh
+    if: >-
+      needs.setup-ssh.outputs.ready == 'true' && (
+        (github.event_name == 'workflow_dispatch' && (github.event.inputs.task == 'all' || github.event.inputs.task == 'purge-tokens')) ||
+        (github.event_name == 'schedule' && github.event.schedule == '35 3 * * *')
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: app:purge-tokens per SSH ausfuehren
+        env:
+          IONOS_SSH_HOST: ${{ secrets.IONOS_SSH_HOST }}
+          IONOS_SSH_PORT: ${{ secrets.IONOS_SSH_PORT || '22' }}
+          IONOS_SSH_USER: ${{ secrets.IONOS_SSH_USER }}
+        run: |
+          set -euo pipefail
+          ssh -i "$HOME/.ssh/ionos_deploy_key" -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            -p "$IONOS_SSH_PORT" "$IONOS_SSH_USER@$IONOS_SSH_HOST" "
+            set -eu
+            cd '$PROJECT_ROOT'
+            START=$(date +%s)
+            RC=0
+            APP_ENV=prod '$PHP_BIN' bin/console app:purge-tokens || RC=$?
+            echo 'Exit-Code: '$RC', Laufzeit: '$(( $(date +%s) - START ))'s'
+            exit $RC"
+
+  healthcheck:
+    name: Healthcheck (/health)
+    needs: setup-ssh
+    if: >-
+      needs.setup-ssh.outputs.ready == 'true' && (
+        (github.event_name == 'workflow_dispatch' && (github.event.inputs.task == 'all' || github.event.inputs.task == 'healthcheck')) ||
+        (github.event_name == 'schedule' && github.event.schedule == '*/15 * * * *')
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Healthcheck per HTTPS ausfuehren
+        run: |
+          set -euo pipefail
+          curl -fsS --max-time 30 \
+            --retry 3 --retry-delay 10 --retry-connrefused --retry-all-errors \
+            "$APP_BASE_URL/health" | tee /tmp/health.json
+          grep -q '"status":"healthy"' /tmp/health.json || {
+            echo "::error::Healthcheck fehlgeschlagen: Status nicht 'healthy'."
+            exit 1
+          }

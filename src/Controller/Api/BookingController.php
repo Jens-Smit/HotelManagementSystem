@@ -6,14 +6,17 @@ namespace App\Controller\Api;
 use App\DTO\Request\CreateBookingRequest;
 use App\Entity\Booking;
 use App\Service\BookingService;
+use App\Service\PaymentService;
 use App\Repository\BookingRepository;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Nelmio\ApiDocBundle\Attribute\Model;
 use OpenApi\Attributes as OA;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\RateLimiter\RateLimiterFactory;
 use Symfony\Component\Routing\Annotation\Route;
 use Symfony\Component\Serializer\SerializerInterface;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
@@ -25,8 +28,11 @@ class BookingController extends AbstractController
     public function __construct(
         private BookingService $bookingService,
         private BookingRepository $bookingRepository,
+        private PaymentService $paymentService,
         private ValidatorInterface $validator,
-        private SerializerInterface $serializer
+        private SerializerInterface $serializer,
+        #[Autowire(service: 'limiter.booking_create_limiter')]
+        private readonly RateLimiterFactory $bookingCreateLimiter,
     ) {}
 
     #[OA\Post(
@@ -45,7 +51,10 @@ class BookingController extends AbstractController
                 new OA\Property(property: "end_date", type: "string", format: "date", example: "2026-03-20"),
                 new OA\Property(property: "guest_name", type: "string", example: "Max Mustermann"),
                 new OA\Property(property: "guest_email", type: "string", format: "email", example: "max.mustermann@example.com"),
-                new OA\Property(property: "guest_phone", type: "string", example: "+49 123 456789", nullable: true)
+                new OA\Property(property: "guest_phone", type: "string", example: "+49 123 456789", nullable: true),
+                new OA\Property(property: "guest_count", type: "integer", example: 2, nullable: true),
+                new OA\Property(property: "extra_beds", description: "Anzahl gebuchter Aufbettungen (0 = keine)", type: "integer", example: 1, nullable: true),
+                new OA\Property(property: "service_ids", description: "UUIDs der gewählten optionalen Services", type: "array", items: new OA\Items(type: "string", format: "uuid"))
             ]
         )
     )]
@@ -59,7 +68,7 @@ class BookingController extends AbstractController
                 new OA\Property(property: "booking_id", type: "string", format: "uuid", example: "e5f6g7h8-i9j0-k1l2-m3n4-o5p6q7r8s9t0"),
                 new OA\Property(property: "booking_hash", type: "string", example: "a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6q7r8s9t0"),
                 new OA\Property(property: "total_price", type: "number", format: "float", example: 600.00),
-                new OA\Property(property: "message", type: "string", example: "Buchung erfolgreich erstellt. Bitte überprüfen Sie Ihre E-Mails für die Bestätigung.")
+                new OA\Property(property: "message", type: "string", example: "Buchung erfolgreich erstellt. Eine Bestätigungs-E-Mail wurde an Sie versendet.")
             ]
         )
     )]
@@ -111,9 +120,23 @@ class BookingController extends AbstractController
         response: 401,
         description: "Nicht autorisiert"
     )]
+    #[OA\Response(
+        response: 429,
+        description: "Zu viele Buchungsanfragen (Rate-Limit)"
+    )]
     #[Route('', methods: ['POST'])]
     public function create(Request $request): JsonResponse
     {
+        $limiter = $this->bookingCreateLimiter->create($request->getClientIp() ?? '');
+        if (!$limiter->consume(1)->isAccepted()) {
+            return new JsonResponse([
+                'success' => false,
+                'error' => 'RATE_LIMIT_EXCEEDED',
+                'message' => 'Zu viele Buchungsanfragen. Bitte versuchen Sie es später erneut.',
+                'retry_after' => $limiter->consume(0)->getRetryAfter()->getTimestamp(),
+            ], Response::HTTP_TOO_MANY_REQUESTS);
+        }
+
         // 1. Parse and validate request
         $data = json_decode($request->getContent(), true);
 
@@ -121,7 +144,7 @@ class BookingController extends AbstractController
             return new JsonResponse([
                 'success' => false,
                 'error' => 'INVALID_JSON',
-                'message' => 'Invalid JSON payload',
+                'message' => 'Ungültiger JSON-Request.',
             ], Response::HTTP_BAD_REQUEST);
         }
 
@@ -132,6 +155,12 @@ class BookingController extends AbstractController
         $dto->guestName = $data['guest_name'] ?? '';
         $dto->guestEmail = $data['guest_email'] ?? '';
         $dto->guestPhone = $data['guest_phone'] ?? null;
+        $guestCount = $data['guest_count'] ?? $data['guestCount'] ?? null;
+        $dto->guestCount = \is_int($guestCount) ? $guestCount : (ctype_digit((string) $guestCount) ? (int) $guestCount : null);
+        $extraBeds = $data['extra_beds'] ?? $data['extraBeds'] ?? null;
+        $dto->extraBeds = \is_int($extraBeds) ? $extraBeds : (ctype_digit((string) $extraBeds) ? (int) $extraBeds : null);
+        $serviceIds = $data['service_ids'] ?? $data['serviceIds'] ?? [];
+        $dto->serviceIds = \is_array($serviceIds) ? array_values(array_filter($serviceIds, 'is_string')) : [];
 
         // 2. Validate
         $errors = $this->validator->validate($dto);
@@ -155,7 +184,7 @@ class BookingController extends AbstractController
         $statusCode = match($response->error) {
             'ROOM_NOT_FOUND' => Response::HTTP_NOT_FOUND,
             'INTERNAL_CONFLICT', 'EXTERNAL_CONFLICT', 'CONCURRENT_MODIFICATION' => Response::HTTP_CONFLICT,
-            'AVAILABILITY_CHECK_FAILED' => Response::HTTP_SERVICE_UNAVAILABLE,
+            'AVAILABILITY_CHECK_FAILED', 'EXTERNAL_CHECK_FAILED' => Response::HTTP_SERVICE_UNAVAILABLE,
             'SYSTEM_ERROR', 'TRANSACTION_FAILED' => Response::HTTP_INTERNAL_SERVER_ERROR,
             default => $response->success ? Response::HTTP_CREATED : Response::HTTP_BAD_REQUEST,
         };
@@ -300,6 +329,7 @@ class BookingController extends AbstractController
         }
 
         $booking->setStatus('cancelled');
+        $this->paymentService->cancelOpenInvoices($booking);
 
         try {
             $this->bookingRepository->save($booking, true);

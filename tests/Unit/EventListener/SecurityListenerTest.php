@@ -16,6 +16,32 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 class SecurityListenerTest extends TestCase
 {
+    public function testExceptionListenerReturns404ForNotFoundWithoutDetailsInProd(): void
+    {
+        $logger = $this->createMock(LoggerInterface::class);
+        // Fehlende Seiten sind keine Serverfehler und landen nicht im Error-Log
+        $logger->expects($this->never())->method('error');
+
+        $kernel = $this->createMock(HttpKernelInterface::class);
+        $request = Request::create('/api/secret', 'GET');
+
+        $event = new ExceptionEvent(
+            $kernel,
+            $request,
+            HttpKernelInterface::MAIN_REQUEST,
+            new NotFoundHttpException('Interne Details die nicht geleakt werden dürfen')
+        );
+
+        $listener = new ExceptionListener($logger, 'prod');
+        $listener->onKernelException($event);
+
+        $response = $event->getResponse();
+        $this->assertSame(404, $response->getStatusCode());
+        $data = json_decode($response->getContent(), true);
+        $this->assertSame('Die angeforderte Seite wurde nicht gefunden.', $data['error']);
+        $this->assertArrayNotHasKey('trace', $data, 'In prod dürfen keine Stacktraces geleakt werden');
+    }
+
     public function testExceptionListenerHidesDetailsInProd(): void
     {
         $logger = $this->createMock(LoggerInterface::class);
@@ -28,7 +54,7 @@ class SecurityListenerTest extends TestCase
             $kernel,
             $request,
             HttpKernelInterface::MAIN_REQUEST,
-            new NotFoundHttpException('Interne Details die nicht geleakt werden dürfen')
+            new \RuntimeException('Interne Details die nicht geleakt werden dürfen')
         );
 
         $listener = new ExceptionListener($logger, 'prod');
@@ -51,7 +77,7 @@ class SecurityListenerTest extends TestCase
             $kernel,
             $request,
             HttpKernelInterface::MAIN_REQUEST,
-            new NotFoundHttpException('Sichtbare Meldung')
+            new \RuntimeException('Sichtbare Meldung')
         );
 
         $listener = new ExceptionListener($logger, 'dev');
@@ -114,6 +140,79 @@ class SecurityListenerTest extends TestCase
         (new SecurityHeadersListener('prod'))->onKernelResponse($event);
 
         $this->assertSame(200, $event->getResponse()->getStatusCode(), 'Sub-Requests dürfen nicht umgeleitet werden');
+    }
+
+    public function testWebsiteCspAllowsInlineScriptsAndGoogleFontsWithoutTailwindCdn(): void
+    {
+        $kernel = $this->createMock(HttpKernelInterface::class);
+        $request = Request::create('https://example.com/', 'GET');
+
+        $event = new ResponseEvent($kernel, $request, HttpKernelInterface::MAIN_REQUEST, new Response('ok'));
+
+        (new SecurityHeadersListener('prod'))->onKernelResponse($event);
+
+        $csp = $event->getResponse()->headers->get('Content-Security-Policy');
+        $this->assertStringContainsString("script-src 'self' 'unsafe-inline';", $csp);
+        $this->assertStringContainsString('https://fonts.googleapis.com', $csp);
+        $this->assertStringContainsString('https://fonts.gstatic.com', $csp);
+        $this->assertStringContainsString('frame-src https://www.openstreetmap.org;', $csp, 'Der OSM-Kartenausschnitt der Anreise-Sektion darf nicht blockiert werden');
+        $this->assertStringNotContainsString('cdn.tailwindcss.com', $csp);
+    }
+
+    public function testApiCspDoesNotAllowFrames(): void
+    {
+        $kernel = $this->createMock(HttpKernelInterface::class);
+        $request = Request::create('https://example.com/api/rooms', 'GET');
+
+        $event = new ResponseEvent($kernel, $request, HttpKernelInterface::MAIN_REQUEST, new Response('ok'));
+
+        (new SecurityHeadersListener('prod'))->onKernelResponse($event);
+
+        $csp = $event->getResponse()->headers->get('Content-Security-Policy');
+        $this->assertStringNotContainsString('frame-src', $csp, 'Die API-CSP muss framesperrend bleiben (default-src none)');
+    }
+
+    public function testHelpPageCspAllowsImportMapAndInlineScripts(): void
+    {
+        $kernel = $this->createMock(HttpKernelInterface::class);
+        $request = Request::create('https://example.com/admin/hilfe', 'GET');
+
+        $event = new ResponseEvent($kernel, $request, HttpKernelInterface::MAIN_REQUEST, new Response('ok'));
+
+        (new SecurityHeadersListener('prod'))->onKernelResponse($event);
+
+        $csp = $event->getResponse()->headers->get('Content-Security-Policy');
+        $this->assertStringContainsString("script-src 'self' 'unsafe-inline';", $csp);
+        $this->assertStringContainsString("media-src 'self';", $csp, 'Hilfe-Tour-Audios aus /audio/help-tour/ dürfen nicht von der CSP blockiert werden');
+        $this->assertStringContainsString('https://fonts.googleapis.com', $csp);
+    }
+
+    public function testGuestReservationPageCspAllowsImportMap(): void
+    {
+        $kernel = $this->createMock(HttpKernelInterface::class);
+        $request = Request::create('https://example.com/guest/reservation', 'GET');
+
+        $event = new ResponseEvent($kernel, $request, HttpKernelInterface::MAIN_REQUEST, new Response('ok'));
+
+        (new SecurityHeadersListener('prod'))->onKernelResponse($event);
+
+        $csp = $event->getResponse()->headers->get('Content-Security-Policy');
+        $this->assertStringContainsString("script-src 'self' 'unsafe-inline';", $csp);
+    }
+
+    public function testApiCspRemainsStrict(): void
+    {
+        $kernel = $this->createMock(HttpKernelInterface::class);
+        $request = Request::create('https://example.com/api/rooms', 'GET');
+
+        $event = new ResponseEvent($kernel, $request, HttpKernelInterface::MAIN_REQUEST, new Response('ok'));
+
+        (new SecurityHeadersListener('prod'))->onKernelResponse($event);
+
+        $csp = $event->getResponse()->headers->get('Content-Security-Policy');
+        $this->assertStringContainsString("script-src 'self';", $csp);
+        $this->assertStringNotContainsString('unsafe-inline', $csp);
+        $this->assertStringNotContainsString('cdn.tailwindcss.com', $csp);
     }
 
     public function testSubscribedEventsAreConfigured(): void

@@ -9,6 +9,8 @@ use App\DTO\Request\CreateBookingRequest;
 use App\DTO\Response\BookingResponse;
 use App\Repository\BookingRepository;
 use App\Repository\RoomRepository;
+use App\Repository\RoomServiceRepository;
+use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\OptimisticLockException;
 use Psr\Log\LoggerInterface;
@@ -20,7 +22,12 @@ class BookingService
         private EntityManagerInterface $entityManager,
         private BookingRepository $bookingRepository,
         private RoomRepository $roomRepository,
+        private RoomServiceRepository $roomServiceRepository,
         private ICalSyncService $icalSyncService,
+        private PricingService $pricingService,
+        private SettingsService $settingsService,
+        private PaymentService $paymentService,
+        private PaymentMailService $paymentMailService,
         private LoggerInterface $logger,
     ) {}
 
@@ -33,7 +40,7 @@ class BookingService
                 return new BookingResponse(
                     success: false,
                     error: 'ROOM_NOT_FOUND',
-                    message: 'Room not found or inactive'
+                    message: 'Zimmer nicht gefunden oder nicht verfügbar.'
                 );
             }
 
@@ -58,13 +65,59 @@ class BookingService
                 return new BookingResponse(
                     success: false,
                     error: 'INTERNAL_CONFLICT',
-                    message: 'Room already booked for these dates',
+                    message: 'Der Zeitraum ist bereits belegt.',
                     details: ['conflict_count' => count($conflicts)],
                     suggestedAlternatives: $this->findAlternativeRooms($room, $startDate, $endDate)
                 );
             }
 
-            // 4. ⚠️ CRITICAL: Real-time iCal check
+            // 4. Validate guest count against capacity (inkl. Aufbettungen)
+            $guestCount = $request->guestCount;
+            $extraBeds = $request->extraBeds ?? 0;
+            $roomExtraBeds = $room->getExtraBeds() ?? 0;
+
+            if ($extraBeds < 0 || $extraBeds > $roomExtraBeds) {
+                return new BookingResponse(
+                    success: false,
+                    error: 'INVALID_EXTRA_BEDS',
+                    message: sprintf('Anzahl Aufbettungen muss zwischen 0 und %d liegen.', $roomExtraBeds)
+                );
+            }
+
+            $totalCapacity = $room->getCapacity() + $extraBeds;
+            if ($guestCount !== null && ($guestCount < 1 || $guestCount > $totalCapacity)) {
+                return new BookingResponse(
+                    success: false,
+                    error: 'INVALID_GUEST_COUNT',
+                    message: sprintf('Personenzahl muss zwischen 1 und %d liegen.', $totalCapacity)
+                );
+            }
+
+            // 4a. Gewählte Services auflösen (Pflichtservices automatisch, optionale nur bei Zuweisung)
+            $guestsForPricing = $guestCount ?? 1;
+            $serviceResult = $this->resolveBookingServices($room, $request->serviceIds, $startDate, $endDate, $guestsForPricing);
+            if (!$serviceResult['success']) {
+                return new BookingResponse(
+                    success: false,
+                    error: $serviceResult['error'],
+                    message: $serviceResult['message']
+                );
+            }
+            /** @var array<\App\Entity\BookingService> $bookingServices */
+            $bookingServices = $serviceResult['booking_services'];
+
+            // 4b. Enforce minimum stay (season override or room default)
+            $nights = (int) (($endDate->getTimestamp() - $startDate->getTimestamp()) / 86400);
+            $minStay = $this->pricingService->effectiveMinStayNights($room, $startDate);
+            if ($minStay !== null && $nights < $minStay) {
+                return new BookingResponse(
+                    success: false,
+                    error: 'MIN_STAY_NOT_MET',
+                    message: sprintf('Mindestaufenthalt: %d %s.', $minStay, $minStay === 1 ? 'Nacht' : 'Nächte')
+                );
+            }
+
+            // 5. ⚠️ CRITICAL: Real-time iCal check
             $icalCheckResult = $this->performICalCheck($room, $startDate, $endDate);
             if (!$icalCheckResult['success']) {
                 return new BookingResponse(
@@ -75,12 +128,14 @@ class BookingService
                 );
             }
 
-            // 5. Calculate total price
-            $nights = (int) $startDate->diff($endDate)->days;
-            $totalPrice = (string) ((float) $room->getBasePrice() * $nights);
+            // 6. Calculate total price (seasonal nightly prices + cleaning fee + extra beds + services)
+            $total = $this->pricingService->totalPrice($room, $startDate, $endDate)
+                + $this->pricingService->extraBedTotal($room, $startDate, $endDate, $extraBeds)
+                + array_sum(array_map(fn (\App\Entity\BookingService $bs) => (float) $bs->getTotalPrice(), $bookingServices));
+            $totalPrice = number_format($total, 2, '.', '');
 
-            // 6. Create booking with transaction + optimistic locking
-            return $this->createBookingTransaction($room, $request, $startDate, $endDate, $totalPrice);
+            // 7. Create booking with transaction + optimistic locking
+            return $this->createBookingTransaction($room, $request, $startDate, $endDate, $totalPrice, $guestCount, $extraBeds, $bookingServices);
 
         } catch (\Exception $e) {
             $this->logger->error('Booking creation failed', [
@@ -91,7 +146,7 @@ class BookingService
             return new BookingResponse(
                 success: false,
                 error: 'SYSTEM_ERROR',
-                message: 'An error occurred. Please try again or contact support.'
+                message: 'Es ist ein Fehler aufgetreten. Bitte versuchen Sie es erneut oder kontaktieren Sie den Support.'
             );
         }
     }
@@ -100,61 +155,45 @@ class BookingService
     {
         $checkResults = [];
 
-        // Check Booking.com - skip if URL is not set
-        if ($room->getIcalUrlBooking()) {
-            try {
-                $available = $this->icalSyncService->checkAvailability(
-                    $room->getIcalUrlBooking(),
-                    $start,
-                    $end
-                );
+        $channels = [
+            ['url' => $room->getIcalUrlBooking(), 'key' => 'booking_com', 'label' => 'Booking.com'],
+            ['url' => $room->getIcalUrlHomeaway(), 'key' => 'homeaway', 'label' => 'HomeAway'],
+            ['url' => $room->getIcalUrlGoogle(), 'key' => 'google', 'label' => 'Google Kalender'],
+        ];
 
-                if (!$available) {
-                    return [
-                        'success' => false,
-                        'error' => 'EXTERNAL_CONFLICT',
-                        'message' => 'Room not available (Booking.com reservation exists)',
-                        'details' => ['conflict_source' => 'booking_com'],
-                    ];
-                }
-                $checkResults['booking_com'] = 'available';
-            } catch (\Exception $e) {
-                $this->logger->error('Booking.com iCal check failed', [
-                    'room_id' => $room->getId()?->toRfc4122(),
-                    'error' => $e->getMessage(),
-                ]);
-
-                // Fail-open approach: log the error but continue with booking
-                $checkResults['booking_com'] = 'check_failed';
+        foreach ($channels as $channel) {
+            if (!$channel['url']) {
+                continue;
             }
-        }
 
-        // Check HomeAway - skip if URL is not set
-        if ($room->getIcalUrlHomeaway()) {
             try {
-                $available = $this->icalSyncService->checkAvailability(
-                    $room->getIcalUrlHomeaway(),
-                    $start,
-                    $end
-                );
+                $available = $this->icalSyncService->checkAvailability($channel['url'], $start, $end);
 
                 if (!$available) {
                     return [
                         'success' => false,
                         'error' => 'EXTERNAL_CONFLICT',
-                        'message' => 'Room not available (HomeAway reservation exists)',
-                        'details' => ['conflict_source' => 'homeaway'],
+                        'message' => sprintf('Der Zeitraum ist über %s bereits reserviert.', $channel['label']),
+                        'details' => ['conflict_source' => $channel['key']],
                     ];
                 }
-                $checkResults['homeaway'] = 'available';
+                $checkResults[$channel['key']] = 'available';
             } catch (\Exception $e) {
-                $this->logger->error('HomeAway iCal check failed', [
+                $this->logger->error(sprintf('%s iCal check failed', $channel['label']), [
                     'room_id' => $room->getId()?->toRfc4122(),
                     'error' => $e->getMessage(),
                 ]);
 
-                // Fail-open approach: log the error but continue with booking
-                $checkResults['homeaway'] = 'check_failed';
+                if ($this->settingsService->getBookingFailStrategy() === 'closed') {
+                    return [
+                        'success' => false,
+                        'error' => 'EXTERNAL_CHECK_FAILED',
+                        'message' => sprintf('Verfügbarkeit konnte nicht über %s geprüft werden. Buchung wurde abgelehnt (BOOKING_FAIL_STRATEGY=closed).', $channel['label']),
+                        'details' => ['failed_source' => $channel['key']],
+                    ];
+                }
+
+                $checkResults[$channel['key']] = 'check_failed';
             }
         }
 
@@ -162,16 +201,79 @@ class BookingService
         return ['success' => true, 'checks' => $checkResults];
     }
 
+    /**
+     * Löst die Services einer Buchung auf: Alle dem Raum zugewiesenen
+     * Pflichtservices werden automatisch hinzugefügt, optionale Services
+     * nur wenn ihre ID explizit gewählt wurde. Preise werden zum
+     * Buchungszeitpunkt eingefroren (Snapshot).
+     *
+     * @param array<string> $serviceIds
+     * @return array{success: bool, booking_services?: array, error?: string, message?: string}
+     */
+    private function resolveBookingServices(
+        \App\Entity\Room $room,
+        array $serviceIds,
+        \DateTimeInterface $startDate,
+        \DateTimeInterface $endDate,
+        int $guests
+    ): array {
+        /** @var array<\App\Entity\RoomService> $assignments */
+        $assignments = $this->roomServiceRepository->findActiveForRoom($room);
+
+        $bookingServices = [];
+        $assignedById = [];
+        foreach ($assignments as $assignment) {
+            $service = $assignment->getService();
+            $assignedById[$service->getId()?->toRfc4122()] = $service;
+
+            if ($service->isRequired()) {
+                $bookingServices[] = $this->pricingService->buildBookingService($service, $room, $startDate, $endDate, $guests);
+            }
+        }
+
+        foreach (array_unique($serviceIds) as $serviceId) {
+            $service = $assignedById[$serviceId] ?? null;
+
+            if ($service === null) {
+                return ['success' => false, 'error' => 'SERVICE_NOT_AVAILABLE', 'message' => 'Einer der gewählten Services ist für diese Unterkunft nicht verfügbar.'];
+            }
+
+            if ($service->isRequired()) {
+                continue;
+            }
+
+            $bookingServices[] = $this->pricingService->buildBookingService($service, $room, $startDate, $endDate, $guests);
+        }
+
+        return ['success' => true, 'booking_services' => $bookingServices];
+    }
+
     private function createBookingTransaction(
         Room $room,
         CreateBookingRequest $request,
         \DateTimeInterface $startDate,
         \DateTimeInterface $endDate,
-        string $totalPrice
+        string $totalPrice,
+        ?int $guestCount = null,
+        int $extraBeds = 0,
+        array $bookingServices = []
     ): BookingResponse {
         $this->entityManager->beginTransaction();
 
         try {
+            // Parallele Buchungen desselben Zimmers warten hier.
+            $this->entityManager->lock($room, LockMode::PESSIMISTIC_WRITE);
+
+            if ($this->bookingRepository->findConflicts($request->roomId, $startDate, $endDate) !== []) {
+                $this->entityManager->rollback();
+
+                return new BookingResponse(
+                    success: false,
+                    error: 'INTERNAL_CONFLICT',
+                    message: 'Der Zeitraum ist bereits belegt.'
+                );
+            }
+
             $booking = new Booking();
             $booking->setRoom($room);
             $booking->setStartDate($startDate);
@@ -179,29 +281,49 @@ class BookingService
             $booking->setGuestName($request->guestName);
             $booking->setGuestEmail($request->guestEmail);
             $booking->setGuestPhone($request->guestPhone);
+            $booking->setGuestCount($guestCount);
+            $booking->setExtraBeds($extraBeds > 0 ? $extraBeds : null);
             $booking->setTotalPrice($totalPrice);
             $booking->setSource('website');
             $booking->setStatus('confirmed');
             $booking->setBookingHash(bin2hex(random_bytes(32)));
 
+            foreach ($bookingServices as $bookingService) {
+                $booking->addBookingService($bookingService);
+            }
+
             $this->entityManager->persist($booking);
             $this->entityManager->flush();
             $this->entityManager->commit();
 
+            // Anzahlungspflicht (falls aktiviert): Status "wartet auf Zahlung",
+            // Anzahlungsrechnung und Anforderungs-E-Mail.
+            $this->paymentService->applyDepositPayment($booking);
+            $paymentInfo = $this->paymentService->publicPaymentInfo($booking);
+
+            $confirmationSent = false;
+            if ($paymentInfo === null) {
+                // Ohne Anzahlungspflicht erhält der Gast eine Buchungsbestätigung.
+                $confirmationSent = $this->paymentMailService->sendBookingConfirmation($booking);
+            }
+
             $this->logger->info('Booking created successfully', [
                 'booking_id' => $booking->getId()?->toRfc4122(),
                 'room_id' => $room->getId()?->toRfc4122(),
-                'guest_email' => $request->guestEmail,
+                'guest_email' => \App\Support\PiiMask::email($request->guestEmail),
             ]);
-
-            // TODO: Dispatch email notification event here
 
             return new BookingResponse(
                 success: true,
                 bookingId: $booking->getId()?->toRfc4122(),
                 bookingHash: $booking->getBookingHash(),
                 totalPrice: (float) $totalPrice,
-                message: 'Booking confirmed. Confirmation email sent.'
+                message: $paymentInfo !== null
+                    ? 'Reservierung vorgenommen. Bitte Anzahlung überweisen.'
+                    : ($confirmationSent
+                        ? 'Buchung erfolgreich erstellt. Eine Bestätigungs-E-Mail wurde an Sie versendet.'
+                        : 'Buchung erfolgreich erstellt.'),
+                details: $paymentInfo !== null ? ['payment' => $paymentInfo] : []
             );
 
         } catch (OptimisticLockException $e) {
@@ -214,7 +336,7 @@ class BookingService
             return new BookingResponse(
                 success: false,
                 error: 'CONCURRENT_MODIFICATION',
-                message: 'Room availability changed. Please refresh and try again.'
+                message: 'Die Verfügbarkeit hat sich geändert. Bitte aktualisieren und erneut versuchen.'
             );
         } catch (\Exception $e) {
             $this->entityManager->rollback();
@@ -227,9 +349,175 @@ class BookingService
             return new BookingResponse(
                 success: false,
                 error: 'TRANSACTION_FAILED',
-                message: 'Booking could not be completed. Please try again.'
+                message: 'Die Buchung konnte nicht abgeschlossen werden. Bitte versuchen Sie es erneut.'
             );
         }
+    }
+
+    /**
+     * Legt eine manuelle Buchung oder Blockierung aus dem Admin an.
+     *
+     * @return array{success: bool, booking?: Booking, error?: string, message?: string, errors?: array<string,string>}
+     */
+    public function createManualBooking(
+        Room $room,
+        \DateTimeInterface $startDate,
+        \DateTimeInterface $endDate,
+        string $guestName,
+        string $guestEmail,
+        ?string $guestPhone = null,
+        ?int $guestCount = null,
+        ?string $notes = null,
+        string $status = 'confirmed'
+    ): array {
+        if ($endDate <= $startDate) {
+            return ['success' => false, 'error' => 'INVALID_DATE_RANGE', 'message' => 'Das Enddatum muss nach dem Startdatum liegen.'];
+        }
+
+        if ($status !== 'blocked' && $status !== 'cancelled') {
+            if ($guestCount !== null && ($guestCount < 1 || $guestCount > $room->getCapacity())) {
+                return ['success' => false, 'error' => 'INVALID_GUEST_COUNT', 'message' => sprintf('Personenzahl muss zwischen 1 und %d liegen.', $room->getCapacity())];
+            }
+        }
+
+        if ($status !== 'blocked') {
+            $icalCheck = $this->performICalCheck($room, $startDate, $endDate);
+            if (!$icalCheck['success']) {
+                return ['success' => false, 'error' => $icalCheck['error'], 'message' => $icalCheck['message']];
+            }
+        }
+
+        $totalPrice = $status === 'blocked'
+            ? '0.00'
+            : number_format($this->pricingService->totalPrice($room, $startDate, $endDate), 2, '.', '');
+
+        $booking = new Booking();
+        $booking->setRoom($room);
+        $booking->setStartDate(\DateTime::createFromInterface($startDate));
+        $booking->setEndDate(\DateTime::createFromInterface($endDate));
+        $booking->setGuestName($guestName);
+        $booking->setGuestEmail($guestEmail);
+        $booking->setGuestPhone($guestPhone);
+        $booking->setGuestCount($guestCount);
+        $booking->setNotes($notes);
+        $booking->setTotalPrice($totalPrice);
+        $booking->setSource('manual');
+        $booking->setStatus($status);
+        $booking->setBookingHash(bin2hex(random_bytes(32)));
+
+        try {
+            $this->entityManager->beginTransaction();
+            $this->entityManager->lock($room, LockMode::PESSIMISTIC_WRITE);
+
+            if ($this->bookingRepository->findConflicts($room->getId()?->toRfc4122(), $startDate, $endDate) !== []) {
+                $this->entityManager->rollback();
+
+                return ['success' => false, 'error' => 'INTERNAL_CONFLICT', 'message' => 'Der Zeitraum ist bereits belegt.'];
+            }
+
+            $this->entityManager->persist($booking);
+            $this->entityManager->flush();
+            $this->entityManager->commit();
+
+            if ($status !== 'blocked' && $status !== 'cancelled') {
+                $this->paymentService->applyDepositPayment($booking);
+            }
+        } catch (\Exception $e) {
+            if ($this->entityManager->getConnection()->isTransactionActive()) {
+                $this->entityManager->rollback();
+            }
+            $this->logger->error('Manual booking creation failed', ['error' => $e->getMessage()]);
+
+            return ['success' => false, 'error' => 'TRANSACTION_FAILED', 'message' => 'Buchung konnte nicht gespeichert werden.'];
+        }
+
+        $this->logger->info('Manual booking created', [
+            'booking_id' => $booking->getId()?->toRfc4122(),
+            'room_id' => $room->getId()?->toRfc4122(),
+            'status' => $status,
+        ]);
+
+        return ['success' => true, 'booking' => $booking];
+    }
+
+    /**
+     * Ändert die Daten einer bestehenden Buchung inklusive Overbooking-Prüfung
+     * und Neuberechnung des Gesamtpreises.
+     *
+     * @return array{success: bool, booking?: Booking, error?: string, message?: string}
+     */
+    public function updateBookingDates(Booking $booking, \DateTimeInterface $startDate, \DateTimeInterface $endDate): array
+    {
+        if ($endDate <= $startDate) {
+            return ['success' => false, 'error' => 'INVALID_DATE_RANGE', 'message' => 'Das Enddatum muss nach dem Startdatum liegen.'];
+        }
+
+        $unchanged = $booking->getStartDate()->format('Y-m-d') === $startDate->format('Y-m-d')
+            && $booking->getEndDate()->format('Y-m-d') === $endDate->format('Y-m-d');
+
+        if (!$unchanged) {
+            if ($booking->getStatus() !== 'blocked') {
+                $icalCheck = $this->performICalCheck($booking->getRoom(), $startDate, $endDate);
+                if (!$icalCheck['success']) {
+                    return ['success' => false, 'error' => $icalCheck['error'], 'message' => $icalCheck['message']];
+                }
+            }
+
+            try {
+                $this->entityManager->beginTransaction();
+                $this->entityManager->lock($booking->getRoom(), LockMode::PESSIMISTIC_WRITE);
+
+                $conflicts = array_filter(
+                    $this->bookingRepository->findConflicts($booking->getRoom()->getId()?->toRfc4122(), $startDate, $endDate),
+                    fn (Booking $b) => $b->getId()?->toRfc4122() !== $booking->getId()?->toRfc4122()
+                );
+
+                if (!empty($conflicts)) {
+                    $this->entityManager->rollback();
+
+                    return ['success' => false, 'error' => 'INTERNAL_CONFLICT', 'message' => 'Der neue Zeitraum ist bereits belegt.'];
+                }
+
+                $booking->setStartDate(\DateTime::createFromInterface($startDate));
+                $booking->setEndDate(\DateTime::createFromInterface($endDate));
+
+                if ($booking->getStatus() !== 'blocked') {
+                    $total = $this->pricingService->totalPrice($booking->getRoom(), $startDate, $endDate)
+                        + $this->pricingService->extraBedTotal($booking->getRoom(), $startDate, $endDate, $booking->getExtraBeds() ?? 0);
+
+                    foreach ($booking->getBookingServices() as $bookingService) {
+                        $service = $bookingService->getService();
+                        if ($service !== null && $service->isActive()) {
+                            $rebuilt = $this->pricingService->buildBookingService(
+                                $service,
+                                $booking->getRoom(),
+                                $startDate,
+                                $endDate,
+                                $booking->getGuestCount() ?? 1
+                            );
+                            $bookingService->setUnitPrice($rebuilt->getUnitPrice());
+                            $bookingService->setQuantity($rebuilt->getQuantity());
+                            $bookingService->setTotalPrice($rebuilt->getTotalPrice());
+                        }
+                        $total += (float) $bookingService->getTotalPrice();
+                    }
+
+                    $booking->setTotalPrice(number_format($total, 2, '.', ''));
+                }
+
+                $this->entityManager->flush();
+                $this->entityManager->commit();
+            } catch (\Exception $e) {
+                if ($this->entityManager->getConnection()->isTransactionActive()) {
+                    $this->entityManager->rollback();
+                }
+                $this->logger->error('Booking date update failed', ['error' => $e->getMessage()]);
+
+                return ['success' => false, 'error' => 'TRANSACTION_FAILED', 'message' => 'Die Buchung konnte nicht aktualisiert werden. Bitte versuchen Sie es erneut.'];
+            }
+        }
+
+        return ['success' => true, 'booking' => $booking];
     }
 
     private function findAlternativeRooms(Room $currentRoom, \DateTimeInterface $start, \DateTimeInterface $end): array

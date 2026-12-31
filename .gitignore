@@ -6,6 +6,7 @@
 /.env.*.local
 .phpunit.result.cache
 /public/bundles/
+/public/assets/
 /public/storage/
 /public/uploads/
 /config/secrets/*.php
@@ -28,9 +29,9 @@ coverage/
 yarn-error.log
 
 # Docker
-.docker/
 docker-compose.override.yml
 docker-compose.override.yaml
+.docker/data/
 
 # IDE / Editor
 *.swp
@@ -48,3 +49,7 @@ public/uploads/*
 ###> phpstan/phpstan ###
 phpstan.neon
 ###< phpstan/phpstan ###
+###> symfony/asset-mapper ###
+/public/assets/
+/assets/vendor/
+###< symfony/asset-mapper ###

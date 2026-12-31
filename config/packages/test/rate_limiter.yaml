@@ -7,8 +7,15 @@ framework:
             
         password_reset_limiter:
             policy: 'no_limit'
-            
-            
+
+        login_check_email_limiter:
+            policy: 'no_limit'
+
+
+
+
+        booking_create_limiter:
+            policy: 'no_limit'
         token_refresh_limiter:
             policy: 'no_limit'
             

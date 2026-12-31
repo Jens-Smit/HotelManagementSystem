@@ -89,9 +89,9 @@ class AvailabilityControllerTest extends WebTestCase
         $room->setIcalUrlBooking('https://booking.example.com/feed.ics');
         $this->entityManager->flush();
 
-        // Die Fixture (booking_com_valid.ics) blockiert 2025-03-20 bis 2025-03-23
+        // Die Fixture (booking_com_valid.ics) blockiert 2035-03-20 bis 2035-03-23
         $this->client->request('GET', sprintf(
-            '/api/rooms/%s/availability?start_date=2025-03-21&end_date=2025-03-22&real_time=1',
+            '/api/rooms/%s/availability?start_date=2035-03-21&end_date=2035-03-22&real_time=1',
             $room->getId()->toRfc4122()
         ));
 

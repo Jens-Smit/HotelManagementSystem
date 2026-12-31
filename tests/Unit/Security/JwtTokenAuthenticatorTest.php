@@ -96,7 +96,7 @@ class JwtTokenAuthenticatorTest extends TestCase
         );
 
         $this->assertSame(401, $response->getStatusCode());
-        $this->assertSame('Authentication failed', json_decode($response->getContent(), true)['error']);
+        $this->assertSame('AUTHENTICATION_FAILED', json_decode($response->getContent(), true)['error']);
     }
 
     public function testStartReturns401(): void
@@ -110,6 +110,6 @@ class JwtTokenAuthenticatorTest extends TestCase
 
         $this->assertInstanceOf(JsonResponse::class, $response);
         $this->assertSame(401, $response->getStatusCode());
-        $this->assertSame('Authentifizierung erforderlich', json_decode($response->getContent(), true)['error']);
+        $this->assertSame('AUTHENTICATION_REQUIRED', json_decode($response->getContent(), true)['error']);
     }
 }

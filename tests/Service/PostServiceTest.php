@@ -70,7 +70,7 @@ class PostServiceTest extends TestCase
         }
     }
 
-    private function createMockUploadedFile(string $filename = 'test.png', string $content = null): UploadedFile
+    private function createMockUploadedFile(string $filename = 'test.png', ?string $content = null): UploadedFile
     {
         $extension = pathinfo($filename, PATHINFO_EXTENSION);
         $tmpFile = tempnam(sys_get_temp_dir(), 'test_');

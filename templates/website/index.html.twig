@@ -1,0 +1,108 @@
+{% extends 'website/base.html.twig' %}
+
+{% block title %}Ferienwohnung Stralsund: 2 maritime Fewos in der Altstadt{% endblock %}
+
+{% block meta_description %}Maritime Ferienwohnungen in der Stralsunder Altstadt (UNESCO): je 50 m², WLAN, kostenfreier Stellplatz, wenige Minuten zu Hafen und Ozeaneum. Direkt beim Vermieter buchen.{% endblock %}
+
+{% block seo %}
+    {{ parent() }}
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Hansestadt Stralsund FeWo">
+    <meta property="og:locale" content="de_DE">
+    <meta property="og:title" content="Ferienwohnung Stralsund: 2 maritime Fewos in der Altstadt">
+    <meta property="og:description" content="Zwei maritime Ferienwohnungen je 50 m² in der Stralsunder Altstadt, wenige Minuten zu Hafen und Ozeaneum. Kostenfreier Stellplatz, WLAN inklusive.">
+    <meta property="og:url" content="{{ url('website_home') }}">
+    <meta property="og:image" content="{{ absolute_url(asset('img/100_2968.jpg')) }}">
+    <meta name="twitter:card" content="summary_large_image">
+
+    <script type="application/ld+json">
+    {
+        "@context": "https://schema.org",
+        "@type": "LodgingBusiness",
+        "@id": "{{ url('website_home') }}#objekt",
+        "name": "Hansestadt Stralsund FeWo – Ferienwohnungen in der Altstadt",
+        "description": "Zwei identisch ausgestattete, maritime Ferienwohnungen (je 50 m²) in der Stralsunder Altstadt, UNESCO-Weltkulturerbe, wenige Gehminuten von Hafen und Ozeaneum.",
+        "url": "{{ url('website_home') }}",
+        "telephone": "+49 3831 3429713",
+        "email": "mathina.smit@web.de",
+        "priceRange": "55–105 EUR",
+        "numberOfRooms": 2,
+        "address": {
+            "@type": "PostalAddress",
+            "streetAddress": "Badstüber Straße 11a",
+            "postalCode": "18439",
+            "addressLocality": "Stralsund",
+            "addressRegion": "Mecklenburg-Vorpommern",
+            "addressCountry": "DE"
+        },
+        "amenityFeature": [
+            {"@type": "LocationFeatureSpecification", "name": "WLAN", "value": true},
+            {"@type": "LocationFeatureSpecification", "name": "Sat-TV", "value": true},
+            {"@type": "LocationFeatureSpecification", "name": "Küche mit Geschirrspüler und Backofen", "value": true},
+            {"@type": "LocationFeatureSpecification", "name": "Kostenfreier PKW-Stellplatz", "value": true},
+            {"@type": "LocationFeatureSpecification", "name": "Bettwäsche und Handtücher inklusive", "value": true},
+            {"@type": "LocationFeatureSpecification", "name": "Aufbettung möglich", "value": true}
+        ],
+        "image": [
+            "{{ absolute_url(asset('img/100_2968.jpg')) }}"
+        ]
+    }
+    </script>
+    <script type="application/ld+json">
+    {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "mainEntity": [
+            {
+                "@type": "Question",
+                "name": "Wo genau liegen die Ferienwohnungen?",
+                "acceptedAnswer": {
+                    "@type": "Answer",
+                    "text": "In der Badstüber Straße 11a, 18439 Stralsund, direkt an der mittelalterlichen Stadtmauer in der Altstadt (UNESCO-Weltkulturerbe). Alter Markt, Stadthafen und Ozeaneum sind in wenigen Gehminuten erreichbar."
+                }
+            },
+            {
+                "@type": "Question",
+                "name": "Wie groß sind die Wohnungen und für wie viele Personen eignen sie sich?",
+                "acceptedAnswer": {
+                    "@type": "Answer",
+                    "text": "Beide Wohnungen sind je 50 m² groß und identisch ausgestattet. Bis zu 4 Personen sind nach Aufbettung möglich; die Preise gelten je Nacht für 2 Personen."
+                }
+            },
+            {
+                "@type": "Question",
+                "name": "Ist ein Parkplatz vorhanden?",
+                "acceptedAnswer": {
+                    "@type": "Answer",
+                    "text": "Ja. Jede Ferienwohnung umfasst einen kostenfreien PKW-Stellplatz direkt am Haus, mitten in der Altstadt."
+                }
+            },
+            {
+                "@type": "Question",
+                "name": "Sind Haustiere erlaubt?",
+                "acceptedAnswer": {
+                    "@type": "Answer",
+                    "text": "Hunde sind nach vorheriger Anfrage und gegen eine zusätzliche Gebühr willkommen."
+                }
+            },
+            {
+                "@type": "Question",
+                "name": "Was ist im Preis enthalten?",
+                "acceptedAnswer": {
+                    "@type": "Answer",
+                    "text": "Bettwäsche, Handtücher, WLAN und Sat-TV sind im Übernachtungspreis enthalten. Zusätzlich fällt eine einmalige Endreinigungsgebühr von 40,00 Euro je Wohnung an."
+                }
+            }
+        ]
+    }
+    </script>
+{% endblock %}
+
+{% block content %}
+    {% include 'website/_hero.html.twig' %}
+    {% include 'website/_objekt.html.twig' %}
+    {% include 'website/_wohnungen.html.twig' %}
+    {% include 'website/_anfahrt.html.twig' %}
+    {% include 'website/_buchen.html.twig' %}
+    {% include 'website/_faq.html.twig' %}
+{% endblock %}

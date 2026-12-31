@@ -9,8 +9,8 @@ nelmio_api_doc:
                 url: 'https://github.com/Jens-Smit'
                 email: 'info@jenssmit.de'
             license:
-                name: 'CC BY-NC-ND 4.0'
-                url: 'https://creativecommons.org/licenses/by-nc-nd/4.0/'
+                name: 'Apache 2.0'
+                url: 'https://www.apache.org/licenses/LICENSE-2.0'
     areas:
         default:
             path_patterns: [ ^/ ]  # Dokumentiert alle Routen

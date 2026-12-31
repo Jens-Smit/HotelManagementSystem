@@ -1,0 +1,656 @@
+{% extends 'website/base.html.twig' %}
+
+{% block title %}Hilfe &amp; Tutorial | Admin-Bereich | Altstadtferienwohnung Stralsund{% endblock %}
+
+{% block nav %}
+    <header class="fixed top-0 left-0 right-0 z-40 bg-coastal py-4 px-4 sm:px-6 lg:px-10 shadow-lg">
+        <div class="max-w-7xl mx-auto flex items-center justify-between gap-4">
+            <a href="{{ path('website_admin') }}" class="flex items-center gap-3 group">
+                <div class="w-9 h-9 rounded-full bg-terracotta text-white flex items-center justify-center shadow-sm group-hover:bg-terracotta-dark transition-colors">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+                    </svg>
+                </div>
+                <div class="leading-tight">
+                    <span class="block font-serif text-lg font-semibold tracking-tight text-white">Hilfe &amp; Tutorial</span>
+                    <span class="block text-[10px] uppercase tracking-[0.22em] text-white/80 font-medium">Altstadtferienwohnung Stralsund</span>
+                </div>
+            </a>
+
+            <nav class="hidden md:flex items-center gap-6 text-sm font-medium text-white/95">
+                <a href="{{ path('website_admin') }}" class="hover:text-terracotta transition-colors">Zum Admin-Bereich</a>
+                <a href="{{ path('website_home') }}" class="hover:text-terracotta transition-colors">Zur Website</a>
+            </nav>
+
+            <div class="flex items-center gap-3">
+                <a href="{{ path('website_admin') }}" class="md:hidden text-sm font-medium text-white/95 hover:text-terracotta transition-colors px-3 py-2">Admin</a>
+                <button type="button" data-controller="help-tts-toggle" data-action="help-tts-toggle#toggle"
+                        class="inline-flex items-center gap-2 border border-white/30 text-white hover:bg-white/10 text-sm font-medium px-5 py-2.5 rounded-full transition-colors">
+                    Vorlesen: an
+                </button>
+            </div>
+        </div>
+    </header>
+{% endblock %}
+
+{% block content %}
+    <section class="min-h-screen pt-28 pb-24 px-4 sm:px-6 lg:px-10 bg-sand">
+        <div class="max-w-7xl mx-auto">
+            <div class="mb-10">
+                <span class="text-xs uppercase tracking-[0.22em] text-olive font-semibold">Tutorial</span>
+                <h1 class="font-serif text-3xl sm:text-4xl text-coastal mt-2">Hilfe zum Admin-Bereich</h1>
+                <p class="text-coastal-light text-sm mt-2 max-w-3xl leading-relaxed">
+                    Diese Seite bildet den Admin-Bereich vollständig nach. Jeder Bereich besitzt eine eigene
+                    Animationsserie, die Schritt für Schritt zeigt, wofür jedes Feld zuständig ist. Die
+                    Erklärungstexte erscheinen in einer Sprechblase und können optional per Sprachausgabe
+                    vorgelesen werden. Alle gezeigten Daten sind Beispiele – hier kann nichts geändert werden.
+                </p>
+            </div>
+
+            {# ============ 1. Buchungskalender ============ #}
+            <div class="bg-white rounded-3xl shadow-xl border border-sand-warm overflow-hidden mb-10" data-controller="help-tour">
+                <div class="px-6 sm:px-8 py-6 border-b border-sand-warm flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <h2 class="font-serif text-2xl text-coastal">1. Buchungskalender</h2>
+                        <p class="text-xs text-coastal-light mt-1">Übersicht aller Buchungen, Blockierungen und freien Tage</p>
+                    </div>
+                    <button type="button" data-help-tour-target="startButton" data-action="help-tour#start"
+                            class="text-sm px-6 py-2.5 rounded-full bg-terracotta text-white hover:bg-terracotta-dark transition-colors">▶ Tour starten</button>
+                </div>
+                <div class="help-demo px-6 sm:px-8 py-6" id="hilfe-kalender" data-controller="help-calendar-demo">
+                    <div class="flex items-center justify-end mb-4">
+                        <select id="hilfe-kalender-view" data-help-calendar-demo-target="viewSelect" data-action="help-calendar-demo#changeView"
+                                class="px-3 py-1.5 rounded-full border border-sand-warm bg-sand text-sm text-coastal" tabindex="-1">
+                            <option value="month">Monatsansicht</option>
+                            <option value="week">Wochenansicht</option>
+                        </select>
+                    </div>
+                    <div id="hilfe-kalender-grid" data-help-calendar-demo-target="grid"></div>
+                    <div id="hilfe-kalender-detail" data-help-calendar-demo-target="detail" class="hidden mt-4"></div>
+                </div>
+                <div class="hidden">
+                    <div data-help-tour-step data-help-tour-target-selector="#hilfe-kalender-view" data-help-tour-demo="calendar-view-week"
+                         data-help-tour-title="Ansicht umschalten"
+                         data-help-tour-text="Mit dieser Auswahl wechselst du zwischen der Monats- und der Wochenansicht. Die Monatsansicht zeigt alle Buchungen des Monats auf einen Blick, die Wochenansicht eignet sich für die Feinsteuerung einzelner Tage. Gerade schaltet die Demo auf die Wochenansicht um."></div>
+                    <div data-help-tour-step data-help-tour-target-selector="#hilfe-kalender-grid" data-help-tour-demo="calendar-view-month"
+                         data-help-tour-title="Kalenderfeld"
+                         data-help-tour-text="Jede Zeile steht für eine Wohnung, jeder farbige Balken für eine Buchung. Die Farbe zeigt den Buchungskanal: Grün bedeutet Website, Blau Booking.com, Terrakotta FeWo-direkt, Gelb Google und Dunkelgrau manuell. Gestrichelte Balken sind ausstehende Buchungen, gepunktete Balken sind Blockierungen wie Wartung oder Eigennutzung."></div>
+                    <div data-help-tour-step data-help-tour-target-selector="#hilfe-kalender-detail" data-help-tour-demo="calendar-open-detail"
+                         data-help-tour-title="Buchungsdetails"
+                         data-help-tour-text="Ein Klick auf einen Balken öffnet darunter die Detailkarte der Buchung mit Gastname, Zeitraum, Kanal, Status und Personenzahl. Von hier aus kannst du im Admin-Bereich weitere Aktionen für diese Buchung ausführen."></div>
+                </div>
+                {% include 'admin/_help_bubble.html.twig' %}
+            </div>
+
+            {# ============ 2. Manuelle Buchung / Blockierung ============ #}
+            <div class="bg-white rounded-3xl shadow-xl border border-sand-warm overflow-hidden mb-10" data-controller="help-tour">
+                <div class="px-6 sm:px-8 py-6 border-b border-sand-warm flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <h2 class="font-serif text-2xl text-coastal">2. Manuelle Buchung / Blockierung</h2>
+                        <p class="text-xs text-coastal-light mt-1">Buchungen von Hand eintragen oder Tage sperren</p>
+                    </div>
+                    <button type="button" data-help-tour-target="startButton" data-action="help-tour#start"
+                            class="text-sm px-6 py-2.5 rounded-full bg-terracotta text-white hover:bg-terracotta-dark transition-colors">▶ Tour starten</button>
+                </div>
+                <div class="help-demo px-6 sm:px-8 py-6 grid sm:grid-cols-2 lg:grid-cols-3 gap-4" id="hilfe-manuelle-buchung">
+                    <label class="block">
+                        <span class="text-xs text-coastal-light">Wohnung</span>
+                        <select id="hilfe-mb-room" class="w-full px-3 py-2 rounded-lg bg-sand border border-sand-warm text-sm text-coastal" tabindex="-1">
+                            <option>Altstadtwohnung</option>
+                        </select>
+                    </label>
+                    <label class="block">
+                        <span class="text-xs text-coastal-light">Anreise</span>
+                        <input type="date" id="hilfe-mb-start" class="w-full px-3 py-2 rounded-lg bg-sand border border-sand-warm text-sm text-coastal" tabindex="-1">
+                    </label>
+                    <label class="block">
+                        <span class="text-xs text-coastal-light">Abreise</span>
+                        <input type="date" id="hilfe-mb-end" class="w-full px-3 py-2 rounded-lg bg-sand border border-sand-warm text-sm text-coastal" tabindex="-1">
+                    </label>
+                    <label class="block">
+                        <span class="text-xs text-coastal-light">Gastname</span>
+                        <input type="text" id="hilfe-mb-name" class="w-full px-3 py-2 rounded-lg bg-sand border border-sand-warm text-sm text-coastal" tabindex="-1">
+                    </label>
+                    <label class="block">
+                        <span class="text-xs text-coastal-light">E-Mail</span>
+                        <input type="email" id="hilfe-mb-email" class="w-full px-3 py-2 rounded-lg bg-sand border border-sand-warm text-sm text-coastal" tabindex="-1">
+                    </label>
+                    <label class="block">
+                        <span class="text-xs text-coastal-light">Telefon (optional)</span>
+                        <input type="tel" id="hilfe-mb-phone" class="w-full px-3 py-2 rounded-lg bg-sand border border-sand-warm text-sm text-coastal" tabindex="-1">
+                    </label>
+                    <label class="block">
+                        <span class="text-xs text-coastal-light">Personenzahl</span>
+                        <select id="hilfe-mb-guests" class="w-full px-3 py-2 rounded-lg bg-sand border border-sand-warm text-sm text-coastal" tabindex="-1">
+                            <option>2</option>
+                        </select>
+                    </label>
+                    <label class="block">
+                        <span class="text-xs text-coastal-light">Art</span>
+                        <select id="hilfe-mb-status" class="w-full px-3 py-2 rounded-lg bg-sand border border-sand-warm text-sm text-coastal" tabindex="-1">
+                            <option>Manuelle Buchung (bestätigt)</option>
+                            <option>Manuelle Buchung (ausstehend)</option>
+                            <option>Blockierung (Wartung / Eigennutzung)</option>
+                        </select>
+                    </label>
+                    <label class="block">
+                        <span class="text-xs text-coastal-light">Notizen (optional)</span>
+                        <input type="text" id="hilfe-mb-notes" class="w-full px-3 py-2 rounded-lg bg-sand border border-sand-warm text-sm text-coastal" tabindex="-1">
+                    </label>
+                    <div class="sm:col-span-2 lg:col-span-3 flex flex-wrap items-center gap-3">
+                        <button type="button" id="hilfe-mb-submit" class="text-sm px-6 py-2.5 rounded-full bg-coastal text-white" tabindex="-1">Anlegen</button>
+                        <button type="button" id="hilfe-mb-bcom" class="text-sm px-6 py-2.5 rounded-full bg-blue-600 text-white" tabindex="-1">Bei Booking.com sperren</button>
+                    </div>
+                </div>
+                <div class="hidden">
+                    <div data-help-tour-step data-help-tour-target-selector="#hilfe-mb-room"
+                         data-help-tour-title="Wohnung"
+                         data-help-tour-text="Hier wählst du die Wohnung, für die die Buchung oder Blockierung gelten soll. Bei mehreren Wohnungen passt sich die Personenzahl-Auswahl an die Kapazität der gewählten Wohnung an."></div>
+                    <div data-help-tour-step data-help-tour-target-selector="#hilfe-mb-start"
+                         data-help-tour-title="Anreise"
+                         data-help-tour-text="Der erste Übernachtungstag. Zusammen mit der Abreise legt dieser Tag den Zeitraum fest, der im Kalender belegt oder gesperrt wird."></div>
+                    <div data-help-tour-step data-help-tour-target-selector="#hilfe-mb-end"
+                         data-help-tour-title="Abreise"
+                         data-help-tour-text="Der letzte Tag der Buchung. Die Abreise markiert das Ende des Zeitraums; der Abreisetag selbst bleibt für neue Gäste frei."></div>
+                    <div data-help-tour-step data-help-tour-target-selector="#hilfe-mb-name"
+                         data-help-tour-title="Gastname"
+                         data-help-tour-text="Der Name des Gastes, wie er in der Buchungsliste und in E-Mails erscheint. Bei einer Blockierung kann dieses Feld leer bleiben."></div>
+                    <div data-help-tour-step data-help-tour-target-selector="#hilfe-mb-email"
+                         data-help-tour-title="E-Mail"
+                         data-help-tour-text="Die E-Mail-Adresse des Gastes. Nur mit dieser Adresse kann das System Anzahlungserinnerungen, Stornobestätigungen und Rechnungen automatisch versenden."></div>
+                    <div data-help-tour-step data-help-tour-target-selector="#hilfe-mb-phone"
+                         data-help-tour-title="Telefon (optional)"
+                         data-help-tour-text="Eine optionale Telefonnummer für den Gast. Sie wird in den Buchungsdetails angezeigt, ist aber für das Anlegen einer Buchung nicht erforderlich."></div>
+                    <div data-help-tour-step data-help-tour-target-selector="#hilfe-mb-guests"
+                         data-help-tour-title="Personenzahl"
+                         data-help-tour-text="Wie viele Personen in dieser Buchung übernachten. Die Auswahl berücksichtigt die maximale Kapazität der gewählten Wohnung."></div>
+                    <div data-help-tour-step data-help-tour-target-selector="#hilfe-mb-status"
+                         data-help-tour-title="Art der Buchung"
+                         data-help-tour-text="'Bestätigt' legt die Buchung sofort fest an, 'ausstehend' markiert sie als reserviert, bis der Gast zahlt. 'Blockierung' sperrt Tage ohne Gast, etwa für Wartung oder Eigennutzung."></div>
+                    <div data-help-tour-step data-help-tour-target-selector="#hilfe-mb-notes"
+                         data-help-tour-title="Notizen (optional)"
+                         data-help-tour-text="Freie Notizen zur Buchung, zum Beispiel der Grund einer Blockierung oder Absprachen mit dem Gast. Die Notizen sind nur im Admin-Bereich sichtbar."></div>
+                    <div data-help-tour-step data-help-tour-target-selector="#hilfe-mb-submit"
+                         data-help-tour-title="Anlegen"
+                         data-help-tour-text="Mit diesem Button prüft das System die Eingaben und trägt die Buchung oder Blockierung in den Kalender ein. Fehler, etwa ein belegter Zeitraum, werden direkt unter dem Formular angezeigt."></div>
+                    <div data-help-tour-step data-help-tour-target-selector="#hilfe-mb-bcom"
+                         data-help-tour-title="Bei Booking.com sperren"
+                         data-help-tour-text="Dieser Button erscheint nur bei einer Blockierung. Er öffnet das Booking.com-Extranet der Wohnung in einem neuen Tab und kopiert den Zeitraum in die Zwischenablage, damit die Sperre dort schnell übernommen werden kann."></div>
+                </div>
+                {% include 'admin/_help_bubble.html.twig' %}
+            </div>
+
+            {# ============ 3. Buchungen ============ #}
+            <div class="bg-white rounded-3xl shadow-xl border border-sand-warm overflow-hidden mb-10" data-controller="help-tour">
+                <div class="px-6 sm:px-8 py-6 border-b border-sand-warm flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <h2 class="font-serif text-2xl text-coastal">3. Buchungen</h2>
+                        <p class="text-xs text-coastal-light mt-1">Alle Buchungen mit Status, Preis und Aktionen</p>
+                    </div>
+                    <button type="button" data-help-tour-target="startButton" data-action="help-tour#start"
+                            class="text-sm px-6 py-2.5 rounded-full bg-terracotta text-white hover:bg-terracotta-dark transition-colors">▶ Tour starten</button>
+                </div>
+                <div class="help-demo overflow-x-auto" id="hilfe-buchungen">
+                    <table class="w-full text-sm">
+                        <thead>
+                        <tr class="text-left text-xs uppercase tracking-wider text-coastal-light" id="hilfe-buchungen-head">
+                            <th class="px-4 py-3">Referenz</th>
+                            <th class="px-4 py-3">Wohnung</th>
+                            <th class="px-4 py-3">Zeitraum</th>
+                            <th class="px-4 py-3">Gast</th>
+                            <th class="px-4 py-3">Preis</th>
+                            <th class="px-4 py-3">Status</th>
+                            <th class="px-4 py-3">Anzahlung</th>
+                            <th class="px-4 py-3">Aktion</th>
+                        </tr>
+                        </thead>
+                        <tbody id="hilfe-buchungen-row">
+                        <tr>
+                            <td class="px-4 py-3 font-mono text-xs">BUC-24001</td>
+                            <td class="px-4 py-3">Altstadtwohnung</td>
+                            <td class="px-4 py-3">01.05. – 05.05.2025</td>
+                            <td class="px-4 py-3">Beispielgast</td>
+                            <td class="px-4 py-3">480,00 €</td>
+                            <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-full border text-xs bg-amber-100 text-amber-800 border-amber-300">Wartet auf Zahlung</span></td>
+                            <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-full border text-xs bg-olive/10 text-olive border-olive/30">Anzahlung erhalten</span></td>
+                            <td class="px-4 py-3">
+                                <button type="button" id="hilfe-buchungen-action" class="text-xs px-3 py-1.5 rounded-full border border-sand-warm text-coastal bg-sand" tabindex="-1">Aktionen</button>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <p id="hilfe-buchungen-hint" class="px-6 sm:px-8 py-3 text-[11px] text-coastal-light border-t border-sand-warm">
+                    Buchungen mit abgelaufener Zahlungsfrist werden gelb (Erinnerung offen) bzw. rot (Erinnerung mit Löschfrist bereits gesendet) hinterlegt.
+                </p>
+                <div class="hidden">
+                    <div data-help-tour-step data-help-tour-target-selector="#hilfe-buchungen-head"
+                         data-help-tour-title="Tabellenspalten"
+                         data-help-tour-text="Die Liste zeigt alle Buchungen, die neueste zuerst: Referenznummer, Wohnung, Zeitraum, Gast, Gesamtpreis, Buchungsstatus, Zahlungsstatus der Anzahlung und die verfügbaren Aktionen."></div>
+                    <div data-help-tour-step data-help-tour-target-selector="#hilfe-buchungen-row"
+                         data-help-tour-title="Status-Badges"
+                         data-help-tour-text="Der Buchungsstatus reicht von 'Ausstehend' über 'Wartet auf Zahlung' und 'Bestätigt' bis 'Storniert' oder 'Blockiert'. Der Anzahlungsstatus zeigt separat, ob die Anzahlung bereits eingegangen ist."></div>
+                    <div data-help-tour-step data-help-tour-target-selector="#hilfe-buchungen-action"
+                         data-help-tour-title="Aktionen"
+                         data-help-tour-text="Über die Aktionen einer Buchung lassen sich Details öffnen, der Status ändern, Zahlungen erfassen oder die Buchung storniert werden."></div>
+                    <div data-help-tour-step data-help-tour-target-selector="#hilfe-buchungen-hint"
+                         data-help-tour-title="Zahlungsfrist-Farben"
+                         data-help-tour-text="Zeilen mit abgelaufener Zahlungsfrist werden farblich hinterlegt: Gelb bedeutet, dass eine Erinnerung offen ist. Rot bedeutet, dass die Erinnerung mit Löschfrist bereits gesendet wurde und die Buchung bald automatisch entfällt."></div>
+                </div>
+                {% include 'admin/_help_bubble.html.twig' %}
+            </div>
+
+            {# ============ 4. Rechnungen & Zahlungen ============ #}
+            <div class="bg-white rounded-3xl shadow-xl border border-sand-warm overflow-hidden mb-10" data-controller="help-tour">
+                <div class="px-6 sm:px-8 py-6 border-b border-sand-warm flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <h2 class="font-serif text-2xl text-coastal">4. Rechnungen &amp; Zahlungen</h2>
+                        <p class="text-xs text-coastal-light mt-1">Anzahlungen und Abschlusszahlungen für den Export</p>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <button type="button" data-help-tour-target="startButton" data-action="help-tour#start"
+                                class="text-sm px-6 py-2.5 rounded-full bg-terracotta text-white hover:bg-terracotta-dark transition-colors">▶ Tour starten</button>
+                        <a id="hilfe-payments-export" class="text-sm px-5 py-2.5 rounded-full bg-coastal text-white" tabindex="-1">CSV-Export</a>
+                    </div>
+                </div>
+                <div class="help-demo overflow-x-auto" id="hilfe-payments">
+                    <table class="w-full text-sm">
+                        <thead>
+                        <tr class="text-left text-xs uppercase tracking-wider text-coastal-light" id="hilfe-payments-head">
+                            <th class="px-4 py-3">Rechnung</th>
+                            <th class="px-4 py-3">Art</th>
+                            <th class="px-4 py-3">Betrag</th>
+                            <th class="px-4 py-3">Status</th>
+                            <th class="px-4 py-3">Gast</th>
+                            <th class="px-4 py-3">Zeitraum</th>
+                            <th class="px-4 py-3">Fällig</th>
+                            <th class="px-4 py-3">Aktion</th>
+                        </tr>
+                        </thead>
+                        <tbody id="hilfe-payments-row">
+                        <tr>
+                            <td class="px-4 py-3 font-mono text-xs">RE-2025-001</td>
+                            <td class="px-4 py-3">Anzahlung</td>
+                            <td class="px-4 py-3">120,00 €</td>
+                            <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-full border text-xs bg-amber-100 text-amber-800 border-amber-300">Wartet auf Zahlung</span></td>
+                            <td class="px-4 py-3">Beispielgast</td>
+                            <td class="px-4 py-3">01.05. – 05.05.2025</td>
+                            <td class="px-4 py-3">15.04.2025</td>
+                            <td class="px-4 py-3">
+                                <button type="button" id="hilfe-payments-action" class="text-xs px-3 py-1.5 rounded-full border border-sand-warm text-coastal bg-sand" tabindex="-1">Als bezahlt markieren</button>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="hidden">
+                    <div data-help-tour-step data-help-tour-target-selector="#hilfe-payments-head"
+                         data-help-tour-title="Rechnungsübersicht"
+                         data-help-tour-text="Jede erfasste Zahlung wird hier als einfache Rechnung geführt: Rechnungsnummer, Art (Anzahlung oder Abschlusszahlung), Betrag, Zahlungsstatus, Gast, gebuchter Zeitraum und Fälligkeitsdatum."></div>
+                    <div data-help-tour-step data-help-tour-target-selector="#hilfe-payments-row"
+                         data-help-tour-title="Status einer Rechnung"
+                         data-help-tour-text="Der Status zeigt an, ob noch auf die Zahlung gewartet wird, die Anzahlung eingegangen ist oder die Rechnung vollständig bezahlt wurde."></div>
+                    <div data-help-tour-step data-help-tour-target-selector="#hilfe-payments-action"
+                         data-help-tour-title="Zahlung erfassen"
+                         data-help-tour-text="Mit dieser Aktion wird eine Rechnung als bezahlt markiert. Der neue Status fließt sofort in die Buchungsliste und in Erinnerungs-E-Mails ein."></div>
+                    <div data-help-tour-step data-help-tour-target-selector="#hilfe-payments-export"
+                         data-help-tour-title="CSV-Export"
+                         data-help-tour-text="Der CSV-Export lädt alle Rechnungen und Zahlungen als Datei herunter, etwa für die Übergabe an Steuerbüro oder Buchhaltung."></div>
+                </div>
+                {% include 'admin/_help_bubble.html.twig' %}
+            </div>
+
+            {# ============ 5. E-Mail- & Rechnungsvorlagen ============ #}
+            <div class="bg-white rounded-3xl shadow-xl border border-sand-warm overflow-hidden mb-10" data-controller="help-tour">
+                <div class="px-6 sm:px-8 py-6 border-b border-sand-warm flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <h2 class="font-serif text-2xl text-coastal">5. E-Mail- &amp; Rechnungsvorlagen</h2>
+                        <p class="text-xs text-coastal-light mt-1">Texte für Anzahlungs- und Storno-E-Mails sowie Rechnungen</p>
+                    </div>
+                    <button type="button" data-help-tour-target="startButton" data-action="help-tour#start"
+                            class="text-sm px-6 py-2.5 rounded-full bg-terracotta text-white hover:bg-terracotta-dark transition-colors">▶ Tour starten</button>
+                </div>
+                <div class="help-demo px-6 sm:px-8 py-6" id="hilfe-templates">
+                    <div class="grid sm:grid-cols-2 gap-4" id="hilfe-templates-list">
+                        <div class="p-4 rounded-2xl bg-sand border border-sand-warm">
+                            <p class="font-semibold text-coastal text-sm">Anzahlungs-E-Mail</p>
+                            <p class="text-xs text-coastal-light mt-1">Betreff: Ihre Anzahlung für die Altstadtferienwohnung</p>
+                        </div>
+                        <div class="p-4 rounded-2xl bg-sand border border-sand-warm">
+                            <p class="font-semibold text-coastal text-sm">Storno-E-Mail</p>
+                            <p class="text-xs text-coastal-light mt-1">Betreff: Stornierung Ihrer Buchung</p>
+                        </div>
+                    </div>
+                    <div class="mt-4 mx-auto p-5 rounded-2xl bg-sand/60 border border-sand-warm" id="hilfe-templates-form">
+                        <label class="block mb-4">
+                            <span class="text-xs text-coastal-light">Betreff</span>
+                            <input type="text" id="hilfe-templates-subject" class="w-full px-3 py-2 rounded-lg bg-white border border-sand-warm text-sm text-coastal" tabindex="-1">
+                        </label>
+                        <div class="mb-2 flex flex-wrap items-center gap-1.5" id="hilfe-templates-toolbar">
+                            <button type="button" class="w-8 h-8 rounded-lg border border-sand-warm bg-white text-coastal font-bold" tabindex="-1"><b>B</b></button>
+                            <button type="button" class="w-8 h-8 rounded-lg border border-sand-warm bg-white text-coastal italic" tabindex="-1"><i>I</i></button>
+                            <button type="button" class="w-8 h-8 rounded-lg border border-sand-warm bg-white text-coastal underline" tabindex="-1"><u>U</u></button>
+                            <button type="button" class="h-8 px-2 rounded-lg border border-sand-warm bg-white text-coastal" tabindex="-1">&#8226;</button>
+                            <select class="h-8 px-2 rounded-lg border border-sand-warm bg-white text-xs text-coastal" tabindex="-1"><option>Platzhalter einfügen…</option></select>
+                        </div>
+                        <div id="hilfe-templates-editor" class="min-h-32 p-4 rounded-xl bg-white border border-sand-warm text-sm text-coastal">
+                            Sehr geehrte(r) {{ '{{guest_name}}' }},<br>wir freuen uns auf Ihren Besuch…
+                        </div>
+                        <div class="mt-4 flex items-center gap-3">
+                            <button type="button" id="hilfe-templates-save" class="text-sm px-6 py-2.5 rounded-full bg-coastal text-white" tabindex="-1">Vorlage speichern</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="hidden">
+                    <div data-help-tour-step data-help-tour-target-selector="#hilfe-templates-list"
+                         data-help-tour-title="Vorlagenliste"
+                         data-help-tour-text="Hier stehen alle Vorlagen, die das System für den Versand nutzt: Anzahlungs-E-Mail, Storno-E-Mail und die Rechnung. Ein Klick auf eine Karte öffnet sie zum Bearbeiten."></div>
+                    <div data-help-tour-step data-help-tour-target-selector="#hilfe-templates-subject"
+                         data-help-tour-title="Betreff"
+                         data-help-tour-text="Der Betreff der E-Mail bzw. der Rechnungstitel. Er kann ebenfalls Platzhalter enthalten, die beim Versand durch echte Werte ersetzt werden."></div>
+                    <div data-help-tour-step data-help-tour-target-selector="#hilfe-templates-toolbar"
+                         data-help-tour-title="Formatierung &amp; Platzhalter"
+                         data-help-tour-text="Mit den Buttons Fett, Kursiv, Unterstrichen und Liste formatierst du den Text. Über die Auswahl fügst du Platzhalter wie Gäste-Name, Zeitraum oder Betrag ein, die beim Versand automatisch ersetzt werden."></div>
+                    <div data-help-tour-step data-help-tour-target-selector="#hilfe-templates-editor"
+                         data-help-tour-title="Text-Editor"
+                         data-help-tour-text="Der eigentliche Vorlagentext. Er wird für jede automatisch versendete E-Mail und jede erzeugte Rechnung verwendet."></div>
+                    <div data-help-tour-step data-help-tour-target-selector="#hilfe-templates-save"
+                         data-help-tour-title="Vorlage speichern"
+                         data-help-tour-text="Speichern übernimmt die Änderungen sofort. Ab diesem Moment verwenden alle künftigen E-Mails und Rechnungen die neue Vorlage."></div>
+                </div>
+                {% include 'admin/_help_bubble.html.twig' %}
+            </div>
+
+            {# ============ 6. Ferienwohnungen ============ #}
+            <div class="bg-white rounded-3xl shadow-xl border border-sand-warm overflow-hidden mb-10" data-controller="help-tour">
+                <div class="px-6 sm:px-8 py-6 border-b border-sand-warm flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <h2 class="font-serif text-2xl text-coastal">6. Ferienwohnungen</h2>
+                        <p class="text-xs text-coastal-light mt-1">Stammdaten, Bilder, Saisons &amp; Kanäle</p>
+                    </div>
+                    <button type="button" data-help-tour-target="startButton" data-action="help-tour#start"
+                            class="text-sm px-6 py-2.5 rounded-full bg-terracotta text-white hover:bg-terracotta-dark transition-colors">▶ Tour starten</button>
+                </div>
+                <div class="help-demo" id="hilfe-rooms">
+                    <div class="mx-6 sm:mx-8 mb-6 mt-6 p-4 rounded-2xl bg-sand/60 border border-sand-warm grid sm:grid-cols-4 gap-3 items-end" id="hilfe-rooms-form">
+                        <label class="block">
+                            <span class="text-xs text-coastal-light">Name (neue Wohnung)</span>
+                            <input type="text" id="hilfe-rooms-name" class="w-full px-3 py-2 rounded-lg bg-white border border-sand-warm text-sm text-coastal" tabindex="-1">
+                        </label>
+                        <label class="block">
+                            <span class="text-xs text-coastal-light">Kapazität</span>
+                            <input type="number" id="hilfe-rooms-capacity" value="2" class="w-full px-3 py-2 rounded-lg bg-white border border-sand-warm text-sm text-coastal" tabindex="-1">
+                        </label>
+                        <label class="block">
+                            <span class="text-xs text-coastal-light">Preis / Nacht (€)</span>
+                            <input type="text" id="hilfe-rooms-price" class="w-full px-3 py-2 rounded-lg bg-white border border-sand-warm text-sm text-coastal" tabindex="-1">
+                        </label>
+                        <button type="button" id="hilfe-rooms-create" class="text-sm px-5 py-2.5 rounded-full bg-olive text-white" tabindex="-1">Anlegen</button>
+                    </div>
+                    <div class="px-6 sm:px-8 pb-8 space-y-4" id="hilfe-rooms-card">
+                        <div class="p-4 rounded-2xl bg-sand border border-sand-warm">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <p class="font-serif text-lg text-coastal">Altstadtwohnung</p>
+                                <span class="text-xs text-coastal-light">2 Gäste · 100,00 € / Nacht</span>
+                            </div>
+                            <div class="flex flex-wrap gap-2 mt-3" id="hilfe-rooms-actions">
+                                <button type="button" class="text-xs px-3 py-1.5 rounded-full border border-sand-warm bg-white text-coastal" tabindex="-1">Bilder &amp; Galerie</button>
+                                <button type="button" class="text-xs px-3 py-1.5 rounded-full border border-sand-warm bg-white text-coastal" tabindex="-1">Saisonzeiten</button>
+                                <button type="button" class="text-xs px-3 py-1.5 rounded-full border border-sand-warm bg-white text-coastal" tabindex="-1">Kanäle &amp; Kalender-Export</button>
+                                <button type="button" class="text-xs px-3 py-1.5 rounded-full border border-red-200 bg-white text-red-700" tabindex="-1">Löschen</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="hidden">
+                    <div data-help-tour-step data-help-tour-target-selector="#hilfe-rooms-form"
+                         data-help-tour-title="Neue Wohnung anlegen"
+                         data-help-tour-text="Name, maximale Gästekapazität und Grundpreis pro Nacht genügen, um eine neue Wohnung anzulegen. Preise und Details lassen sich später jederzeit ergänzen."></div>
+                    <div data-help-tour-step data-help-tour-target-selector="#hilfe-rooms-name"
+                         data-help-tour-title="Name"
+                         data-help-tour-text="Der Name der Wohnung, so wie er Gästen auf der Website und im Buchungsprozess angezeigt wird."></div>
+                    <div data-help-tour-step data-help-tour-target-selector="#hilfe-rooms-capacity"
+                         data-help-tour-title="Kapazität"
+                         data-help-tour-text="Die maximale Anzahl an Gästen. Dieser Wert begrenzt die Personenzahl-Auswahl bei manuellen Buchungen und die Verfügbarkeitsprüfung im Gästebereich."></div>
+                    <div data-help-tour-step data-help-tour-target-selector="#hilfe-rooms-price"
+                         data-help-tour-title="Preis / Nacht"
+                         data-help-tour-text="Der Grundpreis pro Nacht außerhalb von Saisonzeiten. Saisonpreise überschreiben ihn in ihren Zeiträumen."></div>
+                    <div data-help-tour-step data-help-tour-target-selector="#hilfe-rooms-create"
+                         data-help-tour-title="Anlegen"
+                         data-help-tour-text="Legt die neue Wohnung an. Sie erscheint sofort im Kalender, im Buchungsformular und auf der Website."></div>
+                    <div data-help-tour-step data-help-tour-target-selector="#hilfe-rooms-card"
+                         data-help-tour-title="Wohnungskarte"
+                         data-help-tour-text="Jede Wohnung wird als Karte mit Name, Kapazität und Grundpreis dargestellt. Alle Verwaltungsaktionen findest du direkt auf der Karte."></div>
+                    <div data-help-tour-step data-help-tour-target-selector="#hilfe-rooms-actions"
+                         data-help-tour-title="Aktionen pro Wohnung"
+                         data-help-tour-text="'Bilder & Galerie' verwaltet Fotos, 'Saisonzeiten' öffnet den Saisonkalender dieser Wohnung, 'Kanäle & Kalender-Export' die Anbindung an Booking.com, FeWo-direkt und Google Kalender. 'Löschen' entfernt die Wohnung mitsamt ihrer Bilder – bestehende Buchungen bleiben erhalten."></div>
+                </div>
+                {% include 'admin/_help_bubble.html.twig' %}
+            </div>
+
+            {# ============ 7. Saisonzeiten ============ #}
+            <div class="bg-white rounded-3xl shadow-xl border border-sand-warm overflow-hidden mb-10" data-controller="help-tour">
+                <div class="px-6 sm:px-8 py-6 border-b border-sand-warm flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <h2 class="font-serif text-2xl text-coastal">7. Saisonzeiten</h2>
+                        <p class="text-xs text-coastal-light mt-1">Saisonpreise im grafischen Kalender – über „Saisonzeiten“ einer Wohnung erreichbar</p>
+                    </div>
+                    <button type="button" data-help-tour-target="startButton" data-action="help-tour#start"
+                            class="text-sm px-6 py-2.5 rounded-full bg-terracotta text-white hover:bg-terracotta-dark transition-colors">▶ Tour starten</button>
+                </div>
+                <div class="help-demo px-6 sm:px-8 py-6 space-y-4" id="hilfe-seasons">
+                    <label class="flex flex-wrap items-center gap-2 text-xs text-coastal-light" id="hilfe-seasons-minstay">
+                        Allgemeiner Mindestaufenthalt (Nächte, außerhalb von Saisonzeiten):
+                        <input type="number" value="2" class="w-24 px-3 py-1.5 rounded-lg bg-sand border border-sand-warm text-sm text-coastal" tabindex="-1">
+                    </label>
+                    <div class="flex items-center justify-between" id="hilfe-seasons-nav">
+                        <div class="flex items-center gap-2">
+                            <button type="button" class="px-3 py-1.5 rounded-full border border-sand-warm bg-sand text-sm text-coastal" tabindex="-1">‹</button>
+                            <span class="text-sm font-semibold text-coastal min-w-36 text-center">Mai 2025</span>
+                            <button type="button" class="px-3 py-1.5 rounded-full border border-sand-warm bg-sand text-sm text-coastal" tabindex="-1">›</button>
+                        </div>
+                        <span class="text-right text-xs text-coastal-light">grün = Hauptsaison · beige = Nebensaison</span>
+                    </div>
+                    <div id="hilfe-seasons-grid" class="grid grid-cols-7 gap-1.5 text-center text-xs">
+                        {% for day in ['Mo','Di','Mi','Do','Fr','Sa','So'] %}
+                            <span class="text-coastal-light font-semibold py-1">{{ day }}</span>
+                        {% endfor %}
+                        {% for i in 1..28 %}
+                            <span class="py-2 rounded-lg border {{ i <= 15 ? 'bg-olive/20 border-olive/40 text-olive' : 'bg-sand border-sand-warm text-coastal' }}">{{ i }}</span>
+                        {% endfor %}
+                    </div>
+                    <div class="bg-sand rounded-2xl border border-sand-warm p-4" id="hilfe-seasons-form">
+                        <p class="text-sm font-semibold text-coastal mb-3">Hauptsaison bearbeiten</p>
+                        <div class="grid sm:grid-cols-2 gap-3">
+                            <label class="block">
+                                <span class="text-xs text-coastal-light">Name (z.B. Hauptsaison)</span>
+                                <input type="text" id="hilfe-seasons-fieldname" class="w-full px-3 py-2 rounded-lg bg-white border border-sand-warm text-sm text-coastal" tabindex="-1">
+                            </label>
+                            <label class="block">
+                                <span class="text-xs text-coastal-light">Preis / Nacht (€)</span>
+                                <input type="text" id="hilfe-seasons-fieldprice" class="w-full px-3 py-2 rounded-lg bg-white border border-sand-warm text-sm text-coastal" tabindex="-1">
+                            </label>
+                            <label class="block">
+                                <span class="text-xs text-coastal-light">Erster Übernachtungstag</span>
+                                <input type="date" id="hilfe-seasons-fieldstart" class="w-full px-3 py-2 rounded-lg bg-white border border-sand-warm text-sm text-coastal" tabindex="-1">
+                            </label>
+                            <label class="block">
+                                <span class="text-xs text-coastal-light">Letzter Übernachtungstag</span>
+                                <input type="date" id="hilfe-seasons-fieldend" class="w-full px-3 py-2 rounded-lg bg-white border border-sand-warm text-sm text-coastal" tabindex="-1">
+                            </label>
+                            <label class="block">
+                                <span class="text-xs text-coastal-light">Abw. Endreinigung (€, optional)</span>
+                                <input type="text" id="hilfe-seasons-fieldcleaning" class="w-full px-3 py-2 rounded-lg bg-white border border-sand-warm text-sm text-coastal" tabindex="-1">
+                            </label>
+                            <label class="block">
+                                <span class="text-xs text-coastal-light">Mindestaufenthalt (Nächte, optional)</span>
+                                <input type="number" id="hilfe-seasons-fieldminstay" class="w-full px-3 py-2 rounded-lg bg-white border border-sand-warm text-sm text-coastal" tabindex="-1">
+                            </label>
+                        </div>
+                    </div>
+                </div>
+                <div class="hidden">
+                    <div data-help-tour-step data-help-tour-target-selector="#hilfe-seasons-minstay"
+                         data-help-tour-title="Allgemeiner Mindestaufenthalt"
+                         data-help-tour-text="Gilt für alle Tage außerhalb von Saisonzeiten, zum Beispiel zwei Nächte in der Nebensaison. Saisonzeiten können einen abweichenden Mindestaufenthalt festlegen."></div>
+                    <div data-help-tour-step data-help-tour-target-selector="#hilfe-seasons-nav"
+                         data-help-tour-title="Monatsnavigation &amp; Legende"
+                         data-help-tour-text="Mit den Pfeiltasten blätterst du durch die Monate. Die Legende zeigt, welche Farbe zu welcher Saison gehört."></div>
+                    <div data-help-tour-step data-help-tour-target-selector="#hilfe-seasons-grid"
+                         data-help-tour-title="Grafischer Saisonkalender"
+                         data-help-tour-text="Tage einer Saison sind farbig markiert. Neuen Zeitraum anlegen: einfach mit der Maus über die Tage ziehen (Drag &amp; Drop) – das Saisonformular öffnet sich automatisch. Bestehende Saisons lassen sich per Klick bearbeiten."></div>
+                    <div data-help-tour-step data-help-tour-target-selector="#hilfe-seasons-fieldname"
+                         data-help-tour-title="Name der Saison"
+                         data-help-tour-text="Ein sprechender Name wie 'Hauptsaison' oder 'Weihnachtszeit' hilft bei der Übersicht, wenn eine Wohnung mehrere Saisons besitzt."></div>
+                    <div data-help-tour-step data-help-tour-target-selector="#hilfe-seasons-fieldprice"
+                         data-help-tour-title="Preis / Nacht"
+                         data-help-tour-text="Der Saisonpreis pro Nacht. Er ersetzt den Grundpreis der Wohnung für alle Tage innerhalb der Saison."></div>
+                    <div data-help-tour-step data-help-tour-target-selector="#hilfe-seasons-fieldstart"
+                         data-help-tour-title="Erster Übernachtungstag"
+                         data-help-tour-text="Der Tag, an dem die Saison beginnt. Übernachtet ein Gast genau an diesem Tag, gilt bereits der Saisonpreis."></div>
+                    <div data-help-tour-step data-help-tour-target-selector="#hilfe-seasons-fieldend"
+                         data-help-tour-title="Letzter Übernachtungstag"
+                         data-help-tour-text="Der letzte Tag, für den der Saisonpreis noch gilt. Danach greift wieder der Grundpreis bzw. die nächste Saison."></div>
+                    <div data-help-tour-step data-help-tour-target-selector="#hilfe-seasons-fieldcleaning"
+                         data-help-tour-title="Abweichende Endreinigung"
+                         data-help-tour-text="Optional kann pro Saison eine eigene Endreinigungsgebühr hinterlegt werden. Bleibt das Feld leer, gilt die Endreinigung der Wohnung."></div>
+                    <div data-help-tour-step data-help-tour-target-selector="#hilfe-seasons-fieldminstay"
+                         data-help-tour-title="Mindestaufenthalt der Saison"
+                         data-help-tour-text="Ein saisonabhängiger Mindestaufenthalt, etwa sieben Nächte in der Hauptsaison. Er überschreibt den allgemeinen Mindestaufenthalt innerhalb des Zeitraums."></div>
+                    <div data-help-tour-step data-help-tour-target-selector="#hilfe-seasons-form"
+                         data-help-tour-title="Speichern &amp; Löschen"
+                         data-help-tour-text="'Speichern' übernimmt die Saison, 'Abbrechen' verwirft die Eingabe. Bei bestehenden Saisons erscheint zusätzlich ein Löschen-Button, der die Saison aus dem Kalender entfernt."></div>
+                </div>
+                {% include 'admin/_help_bubble.html.twig' %}
+            </div>
+
+            {# ============ 8. Admin-Einladungen ============ #}
+            <div class="bg-white rounded-3xl shadow-xl border border-sand-warm overflow-hidden mb-10" data-controller="help-tour">
+                <div class="px-6 sm:px-8 py-6 border-b border-sand-warm flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <h2 class="font-serif text-2xl text-coastal">8. Admin-Einladungen</h2>
+                        <p class="text-xs text-coastal-light mt-1">Neue Admins per Einladungslink registrieren</p>
+                    </div>
+                    <button type="button" data-help-tour-target="startButton" data-action="help-tour#start"
+                            class="text-sm px-6 py-2.5 rounded-full bg-terracotta text-white hover:bg-terracotta-dark transition-colors">▶ Tour starten</button>
+                </div>
+                <div class="help-demo px-6 sm:px-8 py-6 flex flex-col sm:flex-row gap-3 items-stretch" id="hilfe-invitations-form">
+                    <input type="email" id="hilfe-invitations-email" placeholder="admin@beispiel.de"
+                           class="flex-1 px-4 py-3 rounded-xl bg-sand border border-sand-warm text-coastal text-sm" tabindex="-1">
+                    <button type="button" id="hilfe-invitations-send" class="bg-terracotta text-white font-medium text-sm px-6 py-3 rounded-full shadow-md" tabindex="-1">Einladung senden</button>
+                </div>
+                <div class="help-demo px-6 sm:px-8 pb-8 overflow-x-auto" id="hilfe-invitations-table">
+                    <table class="w-full text-sm">
+                        <thead>
+                        <tr class="text-left text-xs uppercase tracking-wider text-coastal-light border-b border-sand-warm">
+                            <th class="py-2 pr-4">E-Mail</th>
+                            <th class="py-2 pr-4">Status</th>
+                            <th class="py-2 pr-4">Läuft ab</th>
+                            <th class="py-2">Aktion</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr>
+                            <td class="py-2 pr-4">admin@beispiel.de</td>
+                            <td class="py-2 pr-4"><span class="px-2 py-0.5 rounded-full border text-xs bg-olive/10 text-olive border-olive/30">Offen</span></td>
+                            <td class="py-2 pr-4">in 7 Tagen</td>
+                            <td class="py-2"><button type="button" class="text-xs px-3 py-1.5 rounded-full border border-red-200 text-red-700" tabindex="-1">Widerrufen</button></td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="hidden">
+                    <div data-help-tour-step data-help-tour-target-selector="#hilfe-invitations-email"
+                         data-help-tour-title="E-Mail-Adresse"
+                         data-help-tour-text="Registrierungen sind nur mit Einladungslink möglich. Hier gibst du die E-Mail-Adresse der Person ein, die als neuer Admin Zugriff erhalten soll."></div>
+                    <div data-help-tour-step data-help-tour-target-selector="#hilfe-invitations-send"
+                         data-help-tour-title="Einladung senden"
+                         data-help-tour-text="Versendet einen einmaligen, sieben Tage gültigen Einladungslink per E-Mail. Mit diesem Link kann sich die Person registrieren – ohne Link ist keine Anmeldung möglich."></div>
+                    <div data-help-tour-step data-help-tour-target-selector="#hilfe-invitations-table"
+                         data-help-tour-title="Einladungsliste"
+                         data-help-tour-text="Zeigt alle Einladungen mit Status und Ablaufdatum. Offene Einladungen können hier jederzeit widerrufen werden."></div>
+                </div>
+                {% include 'admin/_help_bubble.html.twig' %}
+            </div>
+
+            {# ============ 9. Betriebseinstellungen ============ #}
+            <div class="bg-white rounded-3xl shadow-xl border border-sand-warm overflow-hidden mb-10" data-controller="help-tour">
+                <div class="px-6 sm:px-8 py-6 border-b border-sand-warm flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <h2 class="font-serif text-2xl text-coastal">9. Betriebseinstellungen</h2>
+                        <p class="text-xs text-coastal-light mt-1">Fristen und Vorgaben für den Buchungsbetrieb</p>
+                    </div>
+                    <button type="button" data-help-tour-target="startButton" data-action="help-tour#start"
+                            class="text-sm px-6 py-2.5 rounded-full bg-terracotta text-white hover:bg-terracotta-dark transition-colors">▶ Tour starten</button>
+                </div>
+                <div class="help-demo px-6 sm:px-8 py-6" id="hilfe-settings">
+                    {% set settings_rows = [
+                        {id: 'hilfe-settings-ical-timeout', label: 'ICAL_FETCH_TIMEOUT', name: 'iCal-Timeout (Sekunden)', desc: 'Timeout in Sekunden für das Abrufen externer iCal-Feeds.', input: 'number', value: '5'},
+                        {id: 'hilfe-settings-fail-strategy', label: 'BOOKING_FAIL_STRATEGY', name: 'Verhalten bei iCal-Fehlern', desc: '„closed" lehnt Buchungen ab, „open" lässt sie mit Log zu.', input: 'choice', value: 'closed'},
+                        {id: 'hilfe-settings-ical-cache', label: 'ICAL_CACHE_TTL', name: 'iCal-Cache-Dauer (Sekunden)', desc: 'Cache-Dauer für externe iCal-Feeds bei Verfügbarkeitsprüfungen (0 = kein Caching).', input: 'number', value: '300'},
+                        {id: 'hilfe-settings-max-file-size', label: 'MAX_FILE_SIZE', name: 'Maximale Upload-Größe (Bytes)', desc: 'Maximale Dateigröße für Uploads wie Wohnungsbilder.', input: 'number', value: '5242880'},
+                        {id: 'hilfe-settings-deposit-enabled', label: 'PAYMENT_DEPOSIT_ENABLED', name: 'Anzahlung aktivieren', desc: 'Teilzahlung per Überweisung aktivieren. Neue Web-Buchungen stehen dann auf „wartet auf Zahlung".', input: 'choice', value: 'on'},
+                        {id: 'hilfe-settings-deposit', label: 'PAYMENT_DEPOSIT_PERCENT', name: 'Anzahlungsquote (%)', desc: 'Anzahlung als Prozentanteil vom Gesamtpreis der Buchung.', input: 'number', value: '30'},
+                        {id: 'hilfe-settings-deadline', label: 'PAYMENT_DEADLINE_DAYS', name: 'Zahlungsfrist Anzahlung (Tage)', desc: 'Frist in Tagen nach Buchungseingang, bis zu der die Anzahlung überwiesen werden muss.', input: 'number', value: '7'},
+                        {id: 'hilfe-settings-grace', label: 'PAYMENT_GRACE_DAYS', name: 'Löschfrist nach Erinnerung (Tage)', desc: 'Löschfrist in Tagen nach der Zahlungserinnerung, bevor die Buchung automatisch storniert wird.', input: 'number', value: '3'},
+                        {id: 'hilfe-settings-exclude-manual', label: 'PAYMENT_EXCLUDE_MANUAL', name: 'Manuelle Buchungen ausnehmen', desc: 'Manuell angelegte Buchungen von der Anzahlungspflicht ausnehmen (on) oder ebenfalls mit Anzahlung versehen (off).', input: 'choice', value: 'on'},
+                        {id: 'hilfe-settings-bank', label: 'PAYMENT_BANK_DETAILS', name: 'Bankverbindung', desc: 'Kontoinhaber, IBAN, BIC und Verwendungszweck-Hinweis für Überweisungen – erscheint in Anzahlungsmails und Rechnungen.', input: 'text', value: 'Klaus Guest · DE12 3456 7890 1234 5678 · BIC: XXXXDEFF'},
+                        {id: 'hilfe-settings-cancellation', label: 'CANCELLATION_POLICY', name: 'Storno-Staffel (JSON)', desc: 'Ab X Tagen vor Anreise fällt Y Prozent des Reisepreises an; früher ist die Stornierung kostenlos.', input: 'text', value: '[{"daysBefore":30,"percent":30},{"daysBefore":14,"percent":50},{"daysBefore":7,"percent":80},{"daysBefore":0,"percent":100}]'},
+                    ] %}
+                    {% for row in settings_rows %}
+                        <div class="flex flex-col sm:flex-row sm:items-center gap-2 border-b border-sand-warm py-3" id="{{ row.id }}">
+                            <div class="sm:w-56">
+                                <p class="text-sm font-medium text-coastal">{{ row.name }}</p>
+                                <p class="text-[11px] text-coastal-light">{{ row.desc }}</p>
+                            </div>
+                            <div class="flex items-center gap-2 flex-1">
+                                {% if row.input == 'choice' %}
+                                    <select tabindex="-1" class="px-3 py-1.5 rounded-lg bg-sand border border-sand-warm text-sm text-coastal">
+                                        <option {{ row.value == 'on' ? 'selected' : '' }}>{{ row.value == 'on' ? 'aktiviert' : 'deaktiviert' }}</option>
+                                        <option {{ row.value == 'on' ? '' : 'selected' }}>{{ row.value == 'on' ? 'deaktiviert' : 'aktiviert' }}</option>
+                                    </select>
+                                {% elseif row.input == 'text' %}
+                                    <textarea rows="2" tabindex="-1" class="flex-1 px-3 py-1.5 rounded-lg bg-sand border border-sand-warm text-sm text-coastal">{{ row.value }}</textarea>
+                                {% else %}
+                                    <input type="number" value="{{ row.value }}" tabindex="-1" class="w-32 px-3 py-1.5 rounded-lg bg-sand border border-sand-warm text-sm text-coastal">
+                                {% endif %}
+                                <button type="button" tabindex="-1" {{ row.id == 'hilfe-settings-deposit-enabled' ? 'id="hilfe-settings-save"' : '' }} class="ml-auto text-xs px-4 py-1.5 rounded-full bg-coastal text-white hover:bg-terracotta">Speichern</button>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+                <div class="hidden">
+                    <div data-help-tour-step data-help-tour-target-selector="#hilfe-settings-deposit-enabled"
+                         data-help-tour-title="Anzahlung aktivieren"
+                         data-help-tour-text="Schaltet die Teilzahlung per Überweisung aktiv. Neue Buchungen über die Website stehen dann zunächst auf wartet auf Zahlung, bis die Anzahlung geleistet ist."></div>
+                    <div data-help-tour-step data-help-tour-target-selector="#hilfe-settings-deposit"
+                         data-help-tour-title="Anzahlungsquote"
+                         data-help-tour-text="Legt fest, wie viel Prozent des Buchungspreises als Anzahlung fällig sind. Der Betrag wird automatisch berechnet und in der Anzahlungsmail genannt."></div>
+                    <div data-help-tour-step data-help-tour-target-selector="#hilfe-settings-deadline"
+                         data-help-tour-title="Zahlungsfrist"
+                         data-help-tour-text="Wie viele Tage der Gast Zeit hat, die Anzahlung zu leisten. Läuft die Frist ab, erscheint die Buchung gelb hinterlegt; nach der gesendeten Löschfrist-Erinnerung rot."></div>
+                    <div data-help-tour-step data-help-tour-target-selector="#hilfe-settings-grace"
+                         data-help-tour-title="Löschfrist"
+                         data-help-tour-text="Bestimmt die Löschfrist in Tagen nach der Zahlungserinnerung. Läuft sie ab, wird die Buchung automatisch storniert und der Zeitraum wieder freigegeben."></div>
+                    <div data-help-tour-step data-help-tour-target-selector="#hilfe-settings-exclude-manual"
+                         data-help-tour-title="Manuelle Buchungen"
+                         data-help-tour-text="Legt fest, ob manuell angelegte Buchungen von der Anzahlungspflicht ausgenommen sind oder ebenfalls eine Anzahlung erhalten."></div>
+                    <div data-help-tour-step data-help-tour-target-selector="#hilfe-settings-bank"
+                         data-help-tour-title="Bankverbindung"
+                         data-help-tour-text="Hier hinterlegst du die Bankverbindung für Überweisungen: Kontoinhaber, IBAN, BIC und einen Hinweis zum Verwendungszweck. Diese Angaben erscheinen in den Anzahlungsmails und Rechnungen."></div>
+                    <div data-help-tour-step data-help-tour-target-selector="#hilfe-settings-cancellation"
+                         data-help-tour-title="Storno-Staffel"
+                         data-help-tour-text="Die Storno-Staffel als Liste: Ab einer bestimmten Anzahl von Tagen vor Anreise fällt ein Prozentsatz des Reisepreises an. Frühere Stornierungen sind kostenlos, null Tage bedeuten jederzeit."></div>
+                    <div data-help-tour-step data-help-tour-target-selector="#hilfe-settings-save"
+                         data-help-tour-title="Speichern &amp; Wirkung"
+                         data-help-tour-text="Jede Einstellung wird mit ihrem eigenen Speichern-Button übernommen und gilt sofort für alle neuen Buchungen. E-Mail- und Infrastruktur-Einstellungen bleiben bewusst in der Server-Konfiguration."></div>
+                </div>
+                {% include 'admin/_help_bubble.html.twig' %}
+            </div>
+
+            <div class="text-center">
+                <a href="{{ path('website_admin') }}" class="inline-block text-sm px-8 py-3 rounded-full bg-coastal text-white hover:bg-terracotta transition-colors">Zum Admin-Bereich</a>
+            </div>
+        </div>
+    </section>
+{% endblock %}

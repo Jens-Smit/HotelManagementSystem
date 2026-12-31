@@ -1,0 +1,127 @@
+{% extends 'website/base.html.twig' %}
+
+{#
+    HINWEIS BETREIBER: Mustertext. Vor Veröffentlichung bitte anwaltlich prüfen lassen.
+    Prüfen/ergänzen: Storno-Staffel (Abschnitt 5), Aufbettungsgebühren je Nacht oder je Aufenthalt (Abschnitt 3),
+    Widerrufsbelehrung in der Buchungsbestätigung (Abschnitt 5 Abs. 6).
+    Rauchverbot: vom Betreiber bestätigt (Dezember 2026).
+    Offene Punkte siehe docs/RECHTSCHECKLISTE.md.
+#}
+{% block title %}Allgemeine Geschäftsbedingungen (AGB) | Hansestadt Stralsund FeWo{% endblock %}
+
+{% block meta_description %}Allgemeine Geschäftsbedingungen für die Ferienwohnungen in der Stralsunder Altstadt: Buchung, Preise, Stornierung, Rechte und Pflichten.{% endblock %}
+
+{% block content %}
+    <section class="py-20 sm:py-24 px-4 sm:px-6 lg:px-10 bg-sand">
+        <div class="max-w-3xl mx-auto">
+            <span class="text-xs uppercase tracking-[0.22em] text-olive font-semibold">Rechtliches</span>
+            <h1 class="font-serif text-3xl sm:text-4xl text-coastal mt-3 mb-8">Allgemeine Geschäftsbedingungen</h1>
+            <div class="bg-white rounded-3xl border border-sand-warm shadow-sm p-6 sm:p-10 space-y-8 text-coastal-light leading-relaxed">
+                <div>
+                    <h2 class="font-serif text-xl text-coastal mb-2">1. Geltungsbereich und Vertragsgegenstand</h2>
+                    <p class="mb-2">
+                        Diese Allgemeinen Geschäftsbedingungen (nachfolgend „AGB“) gelten für alle Verträge über die kurzfristige Überlassung der beiden Ferienwohnungen in der Badstüber Straße 11a, 18439 Stralsund (nachfolgend „Ferienwohnungen“) zwischen Mathina Smit (nachfolgend „Vermieterin“) und dem buchenden Gast (nachfolgend „Gast“).
+                    </p>
+                    <p>
+                        Der Vertragsschluss erfolgt ausschließlich auf Grundlage dieser AGB. Abweichende Bedingungen des Gasts werden nur wirksam, wenn die Vermieterin ihnen ausdrücklich und schriftlich zustimmt.
+                    </p>
+                </div>
+
+                <div>
+                    <h2 class="font-serif text-xl text-coastal mb-2">2. Vertragsschluss</h2>
+                    <ul class="list-decimal pl-6 space-y-1">
+                        <li>Der Gast kann die Ferienwohnungen über das Buchungssystem auf dieser Website, per E-Mail oder telefonisch buchen.</li>
+                        <li>Ein verbindlicher Mietvertrag kommt erst mit der Buchungsbestätigung der Vermieterin per E-Mail zustande.</li>
+                        <li>Bei Buchung über das Online-Buchungssystem kommt der Vertrag mit Zugang der automatisierten Buchungsbestätigung per E-Mail zustande.</li>
+                        <li>Die Buchungsbestätigung enthält den Gesamtpreis, die Zahlungsmodalitäten, die An- und Abreisezeiten sowie weitere verbindliche Einzelheiten.</li>
+                    </ul>
+                </div>
+
+                <div>
+                    <h2 class="font-serif text-xl text-coastal mb-2">3. Preise und Leistungen</h2>
+                    <ul class="list-decimal pl-6 space-y-1">
+                        <li>Es gelten die zum Buchungszeitpunkt auf der Website ausgewiesenen Saisonpreise je Nacht für bis zu 2 Personen sowie eine einmalige Endreinigungsgebühr in Höhe von 40,00 EUR je Wohnung.</li>
+                        <li>Aufbettung: Erwachsene und Kinder ab 16 Jahren zahlen 25,00 EUR je Person und Nacht, Kinder bis 15 Jahre zahlen 10,00 EUR je Person und Nacht.</li>
+                        <li>Hunde sind nur nach vorheriger Zustimmung der Vermieterin gestattet; hierfür kann eine zusätzliche Gebühr anfallen.</li>
+                        <li>Im Übernachtungspreis enthalten sind Bettwäsche und Handtücher, WLAN, Sat-TV sowie ein kostenfreier PKW-Stellplatz am Haus.</li>
+                        <li>Alle angegebenen Preise sind Endpreise.</li>
+                    </ul>
+                </div>
+
+                <div>
+                    <h2 class="font-serif text-xl text-coastal mb-2">4. Zahlung</h2>
+                    <p>
+                        Die Zahlungsmodalitäten (Anzahlung, Restzahlung und Zahlungsart) ergeben sich aus der Buchungsbestätigung. Kommt der Gast einer fälligen Anzahlung nicht nach, kann die Vermieterin nach angemessener Nachfrist vom Vertrag zurücktreten und die Ferienwohnung anderweitig vergeben.
+                    </p>
+                </div>
+
+                <div>
+                    <h2 class="font-serif text-xl text-coastal mb-2">5. Rücktritt und Stornierung durch den Gast</h2>
+                    <ul class="list-decimal pl-6 space-y-1">
+                        <li>Der Gast kann jederzeit vor Anreise vom Vertrag zurücktreten. Maßgeblich ist der Zugang der Rücktrittserklärung bei der Vermieterin; die Textform (z. B. E-Mail) genügt.</li>
+                        <li>Bei Rücktritt werden folgende anteiligen Stornokosten je Buchung fällig, soweit die Ferienwohnung nicht anderweitig vermietet wird:
+                            <ul class="list-none pl-6 mt-1 space-y-0.5">
+                                <li>– bis 30 Tage vor Anreise: kostenfrei</li>
+                                <li>– ab dem 29. Tag bis zum 14. Tag vor Anreise: 25 % des Gesamtpreises</li>
+                                <li>– ab dem 13. Tag bis zum 7. Tag vor Anreise: 50 % des Gesamtpreises</li>
+                                <li>– ab dem 6. Tag bis zum Tag vor Anreise: 75 % des Gesamtpreises</li>
+                                <li>– bei Nichtanreise ohne Rücktrittserklärung: 100 % des Gesamtpreises</li>
+                            </ul>
+                        </li>
+                        <li>Dem Gast bleibt der Nachweis gestattet, dass der Vermieterin kein oder ein wesentlich geringerer Schaden entstanden ist.</li>
+                        <li>Wird die Ferienwohnung im stornierten Zeitraum anderweitig vermietet, werden gezahlte Beträge anteilig erstattet.</li>
+                        <li>Dem Gast wird der Abschluss einer Reiserücktrittsversicherung empfohlen.</li>
+                        <li>Ein etwaiges gesetzliches Widerrufsrecht bei Buchungen als Verbraucher im Wege des Fernabsatzes richtet sich nach den gesetzlichen Vorschriften (§§ 312g, 355 BGB); die Widerrufsbelehrung erhalten Sie mit der Buchungsbestätigung.</li>
+                    </ul>
+                </div>
+
+                <div>
+                    <h2 class="font-serif text-xl text-coastal mb-2">6. Anreise, Abreise und Belegung</h2>
+                    <ul class="list-decimal pl-6 space-y-1">
+                        <li>Die Ferienwohnung steht ab dem in der Buchungsbestätigung genannten Anreisezeitpunkt zur Verfügung; die Abreise hat bis zum genannten Abreisezeitpunkt zu erfolgen.</li>
+                        <li>Die Ferienwohnung darf nur mit der bei der Buchung angegebenen Personenzahl bewohnt werden. Eine Erhöhung der Personenzahl bedarf der vorherigen Zustimmung der Vermieterin.</li>
+                        <li>Die Untervermietung oder Weitergabe der Ferienwohnung an Dritte ist nicht gestattet.</li>
+                    </ul>
+                </div>
+
+                <div>
+                    <h2 class="font-serif text-xl text-coastal mb-2">7. Pflichten des Gastes und Hausordnung</h2>
+                    <ul class="list-decimal pl-6 space-y-1">
+                        <li>Der Gast ist verpflichtet, die Ferienwohnung und das Inventar sorgfältig zu behandern und alle Einrichtungen pfleglich zu nutzen.</li>
+                        <li>Auftretende Schäden sind der Vermieterin unverzüglich anzuzeigen.</li>
+                        <li>Das Rauchen ist in den Ferienwohnungen nicht gestattet.</li>
+                        <li>Andere Gäste und Nachbarn dürfen nicht unzumutbar beeinträchtigt werden (Nachtruhe).</li>
+                        <li>Bei erheblicher Vertragsverletzung (z. B. erhebliche Überbelegung, anhaltende Ruhestörung, unbefugte Tierhaltung) kann die Vermieterin den Vertrag fristlos kündigen (§ 543 BGB); in diesem Fall besteht kein Anspruch auf Rückerstattung des Gesamtpreises, soweit die Kündigung auf dem Verhalten des Gasts beruht.</li>
+                    </ul>
+                </div>
+
+                <div>
+                    <h2 class="font-serif text-xl text-coastal mb-2">8. Rücktritt und Kündigung durch die Vermieterin, höhere Gewalt</h2>
+                    <p>
+                        Wird die vereinbarte Leistung aus Gründen höherer Gewalt (z. B. Elementarereignisse, behördliche Anordnungen) unmöglich, kann die Vermieterin den Vertrag aufheben. Bereits gezahlte Beträge werden in diesem Fall erstattet. Weitergehende Ansprüche des Gasts bestehen nicht.
+                    </p>
+                </div>
+
+                <div>
+                    <h2 class="font-serif text-xl text-coastal mb-2">9. Haftung</h2>
+                    <ul class="list-decimal pl-6 space-y-1">
+                        <li>Die Vermieterin haftet unbeschränkt bei Vorsatz und grober Fahrlässigkeit, bei Verletzung von Leben, Körper und Gesundheit sowie nach den Vorschriften des Produkthaftungsgesetzes.</li>
+                        <li>Bei leicht fahrlässiger Verletzung wesentlicher Vertragspflichten haftet die Vermieterin begrenzt auf den vertragstypischen, vorhersehbaren Schaden.</li>
+                        <li>Ersatzansprüche des Gasts wegen Mängeln der Unterkunft verjähren in sechs Monaten gemäß § 548 BGB.</li>
+                    </ul>
+                </div>
+
+                <div>
+                    <h2 class="font-serif text-xl text-coastal mb-2">10. Schlussbestimmungen</h2>
+                    <ul class="list-decimal pl-6 space-y-1">
+                        <li>Es gilt deutsches Recht unter Ausschluss ausländischen Rechts.</li>
+                        <li>Ausschließlicher Gerichtsstand ist Stralsund, soweit der Gast Kaufmann, juristische Person des öffentlichen Rechts oder öffentlich-rechtliches Sondervermögen ist oder keinen allgemeinen Gerichtsstand im Inland hat.</li>
+                        <li>Sollten einzelne Bestimmungen dieser AGB unwirksam sein oder werden, bleibt die Wirksamkeit der übrigen Bestimmungen unberührt. An die Stelle der unwirksamen Bestimmung tritt die gesetzliche Regelung.</li>
+                    </ul>
+                </div>
+
+                <p class="text-sm text-coastal-light/70">Stand: Dezember 2026</p>
+            </div>
+        </div>
+    </section>
+{% endblock %}

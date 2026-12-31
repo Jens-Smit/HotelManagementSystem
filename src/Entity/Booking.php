@@ -4,6 +4,8 @@ namespace App\Entity;
 
 use App\Enum\BookingStatus;
 use App\Repository\BookingRepository;
+use Doctrine\Common\Collections\ArrayCollection;
+use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
 use Nelmio\ApiDocBundle\Attribute\Model;
 use OpenApi\Attributes as OA;
@@ -13,7 +15,6 @@ use Symfony\Component\Validator\Constraints as Assert;
 
 #[ORM\Entity(repositoryClass: BookingRepository::class)]
 #[ORM\Table(name: 'bookings')]
-#[ORM\UniqueConstraint(name: 'unique_booking', columns: ['room_id', 'start_date', 'end_date', 'status'])]
 #[ORM\Index(name: 'idx_booking_hash', columns: ['booking_hash'])]
 #[ORM\Index(columns: ['room_id', 'start_date', 'end_date'], name: 'idx_booking_dates')]
 #[OA\Schema(
@@ -99,6 +100,17 @@ class Booking
     #[Groups(['api'])]
     private ?string $guestPhone = null;
 
+    #[ORM\Column(type: 'integer', nullable: true)]
+    #[Assert\Range(min: 1, max: 20)]
+    #[OA\Property(
+        description: "Personenzahl der Buchung",
+        type: "integer",
+        example: 2,
+        nullable: true
+    )]
+    #[Groups(['api'])]
+    private ?int $guestCount = null;
+
     #[ORM\Column(type: 'decimal', precision: 10, scale: 2)]
     #[Assert\NotBlank]
     #[Assert\PositiveOrZero]
@@ -113,10 +125,10 @@ class Booking
 
     #[ORM\Column(type: 'string', length: 20)]
     #[Assert\NotBlank]
-    #[Assert\Choice(choices: ['website', 'booking_com', 'homeaway', 'manual'])]
+    #[Assert\Choice(choices: ['website', 'booking_com', 'homeaway', 'google', 'manual'])]
     #[OA\Property(
         description: "Quelle der Buchung",
-        enum: ['website', 'booking_com', 'homeaway', 'manual'],
+        enum: ['website', 'booking_com', 'homeaway', 'google', 'manual'],
         example: "website"
     )]
     #[Groups(['api'])]
@@ -126,11 +138,51 @@ class Booking
     #[Assert\NotBlank]
     #[OA\Property(
         description: "Status der Buchung",
-        enum: ['pending', 'confirmed', 'cancelled', 'blocked'],
+        enum: ['pending', 'confirmed', 'wait_for_pay', 'cancelled', 'blocked'],
         example: "confirmed"
     )]
     #[Groups(['api'])]
     private string $status;
+
+    #[ORM\Column(type: 'string', length: 20, options: ['default' => 'none'])]
+    #[OA\Property(
+        description: "Zahlungsstatus der Buchung",
+        enum: ['none', 'wait_for_pay', 'deposit_paid', 'fully_paid'],
+        example: "none"
+    )]
+    #[Groups(['api'])]
+    private string $paymentStatus = 'none';
+
+    #[ORM\Column(type: 'decimal', precision: 10, scale: 2, nullable: true)]
+    #[OA\Property(
+        description: "Fälliger Anzahlungsbetrag in Euro",
+        type: "number",
+        format: "float",
+        example: 180.00,
+        nullable: true
+    )]
+    #[Groups(['api'])]
+    private ?string $depositAmount = null;
+
+    #[ORM\Column(type: 'date', nullable: true)]
+    #[OA\Property(
+        description: "Frist, bis zu der die Anzahlung eingegangen sein muss",
+        type: "string",
+        format: "date",
+        example: "2026-03-22",
+        nullable: true
+    )]
+    #[Groups(['api'])]
+    private ?\DateTimeInterface $depositDueDate = null;
+
+    #[ORM\Column(type: 'datetime', nullable: true)]
+    private ?\DateTimeInterface $depositPaidAt = null;
+
+    #[ORM\Column(type: 'datetime', nullable: true)]
+    private ?\DateTimeInterface $depositReminderSentAt = null;
+
+    #[ORM\Column(type: 'date', nullable: true)]
+    private ?\DateTimeInterface $depositCancelDate = null;
 
     #[ORM\Column(type: 'string', length: 100, nullable: true)]
     #[Assert\Length(max: 100)]
@@ -150,6 +202,20 @@ class Booking
     )]
     #[Groups(['api'])]
     private ?string $notes = null;
+
+    #[ORM\Column(type: 'integer', nullable: true)]
+    #[Assert\PositiveOrZero]
+    #[OA\Property(
+        description: "Anzahl gebuchter Aufbettungen (zusätzlicher Schlafplätze)",
+        type: "integer",
+        example: 1,
+        nullable: true
+    )]
+    #[Groups(['api'])]
+    private ?int $extraBeds = null;
+
+    #[ORM\OneToMany(mappedBy: 'booking', targetEntity: BookingService::class, orphanRemoval: true, cascade: ['persist'])]
+    private Collection $bookingServices;
 
     #[ORM\Column(type: 'string', length: 64, unique: true)]
     #[Assert\NotBlank]
@@ -193,6 +259,7 @@ class Booking
         $this->createdAt = new \DateTime();
         $this->updatedAt = new \DateTime();
         $this->status = BookingStatus::PENDING->value;
+        $this->bookingServices = new ArrayCollection();
     }
 
     public function getId(): ?Uuid
@@ -278,6 +345,19 @@ class Booking
         return $this;
     }
 
+    public function getGuestCount(): ?int
+    {
+        return $this->guestCount;
+    }
+
+    public function setGuestCount(?int $guestCount): static
+    {
+        $this->guestCount = $guestCount;
+        $this->updatedAt = new \DateTime();
+
+        return $this;
+    }
+
     public function getTotalPrice(): string
     {
         return $this->totalPrice;
@@ -317,6 +397,84 @@ class Booking
         return $this;
     }
 
+    public function getPaymentStatus(): string
+    {
+        return $this->paymentStatus;
+    }
+
+    public function setPaymentStatus(string $paymentStatus): static
+    {
+        $this->paymentStatus = $paymentStatus;
+        $this->updatedAt = new \DateTime();
+
+        return $this;
+    }
+
+    public function getDepositAmount(): ?string
+    {
+        return $this->depositAmount;
+    }
+
+    public function setDepositAmount(?string $depositAmount): static
+    {
+        $this->depositAmount = $depositAmount;
+        $this->updatedAt = new \DateTime();
+
+        return $this;
+    }
+
+    public function getDepositDueDate(): ?\DateTimeInterface
+    {
+        return $this->depositDueDate;
+    }
+
+    public function setDepositDueDate(?\DateTimeInterface $depositDueDate): static
+    {
+        $this->depositDueDate = $depositDueDate;
+        $this->updatedAt = new \DateTime();
+
+        return $this;
+    }
+
+    public function getDepositPaidAt(): ?\DateTimeInterface
+    {
+        return $this->depositPaidAt;
+    }
+
+    public function setDepositPaidAt(?\DateTimeInterface $depositPaidAt): static
+    {
+        $this->depositPaidAt = $depositPaidAt;
+        $this->updatedAt = new \DateTime();
+
+        return $this;
+    }
+
+    public function getDepositReminderSentAt(): ?\DateTimeInterface
+    {
+        return $this->depositReminderSentAt;
+    }
+
+    public function setDepositReminderSentAt(?\DateTimeInterface $depositReminderSentAt): static
+    {
+        $this->depositReminderSentAt = $depositReminderSentAt;
+        $this->updatedAt = new \DateTime();
+
+        return $this;
+    }
+
+    public function getDepositCancelDate(): ?\DateTimeInterface
+    {
+        return $this->depositCancelDate;
+    }
+
+    public function setDepositCancelDate(?\DateTimeInterface $depositCancelDate): static
+    {
+        $this->depositCancelDate = $depositCancelDate;
+        $this->updatedAt = new \DateTime();
+
+        return $this;
+    }
+
     public function getExternalId(): ?string
     {
         return $this->externalId;
@@ -326,6 +484,41 @@ class Booking
     {
         $this->externalId = $externalId;
         $this->updatedAt = new \DateTime();
+
+        return $this;
+    }
+
+    public function getExtraBeds(): ?int
+    {
+        return $this->extraBeds;
+    }
+
+    public function setExtraBeds(?int $extraBeds): static
+    {
+        $this->extraBeds = $extraBeds;
+
+        return $this;
+    }
+
+    /** @return Collection<int, BookingService> */
+    public function getBookingServices(): Collection
+    {
+        return $this->bookingServices;
+    }
+
+    public function addBookingService(BookingService $bookingService): static
+    {
+        if (!$this->bookingServices->contains($bookingService)) {
+            $this->bookingServices->add($bookingService);
+            $bookingService->setBooking($this);
+        }
+
+        return $this;
+    }
+
+    public function removeBookingService(BookingService $bookingService): static
+    {
+        $this->bookingServices->removeElement($bookingService);
 
         return $this;
     }

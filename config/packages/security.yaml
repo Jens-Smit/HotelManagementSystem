@@ -45,6 +45,7 @@ security:
 
         # Auth-Endpunkte
         - { path: ^/api/login$, roles: PUBLIC_ACCESS }
+        - { path: ^/api/login/check-email$, roles: PUBLIC_ACCESS, methods: [POST] }
         - { path: ^/api/register$, roles: PUBLIC_ACCESS, methods: [POST] }
         - { path: ^/api/token/refresh$, roles: PUBLIC_ACCESS }
         
@@ -62,10 +63,32 @@ security:
         
         # Öffentlicher Lesezugriff (GET) auf Kategorien
         - { path: ^/api/categories, roles: PUBLIC_ACCESS, methods: [GET] }
-        
+
+        # Öffentlicher Lesezugriff auf Zimmer/Rooms (für Frontend)
+        - { path: '^/api/rooms$', roles: PUBLIC_ACCESS, methods: [GET] }
+        - { path: '^/api/rooms/available$', roles: PUBLIC_ACCESS, methods: [GET] }
+        - { path: '^/api/rooms/[0-9a-f-]+$', roles: PUBLIC_ACCESS, methods: [GET] }
+        - { path: '^/api/rooms/[0-9a-f-]+/availability$', roles: PUBLIC_ACCESS, methods: [GET] }
+
+        # Öffentliche Buchungs-Endpunkte (für Frontend)
+        - { path: '^/api/bookings$', roles: PUBLIC_ACCESS, methods: [POST] }
+        - { path: '^/api/bookings/[a-f0-9]+$', roles: PUBLIC_ACCESS, methods: [GET] }
+
         # Health-Check (falls vorhanden)
         - { path: ^/health$, roles: PUBLIC_ACCESS }
-        
+
+        # Gäste-Bereich: Zugriff nur mit gültigem Magic-Link-Token
+        # (Validierung erfolgt im GuestAuthController, nicht über die Firewall)
+        - { path: ^/api/guest, roles: PUBLIC_ACCESS }
+
+        # Aktueller Benutzer (Frontend-Statusabfrage, 401 falls nicht angemeldet)
+        - { path: ^/api/me$, roles: PUBLIC_ACCESS, methods: [GET] }
+
+        # ========================================
+        # ADMIN-BEREICH (nur ROLE_ADMIN)
+        # ========================================
+        - { path: ^/api/admin, roles: ROLE_ADMIN }
+
         # ========================================
         # GESCHÜTZTE ROUTEN (Authentifizierung erforderlich)
         # ========================================

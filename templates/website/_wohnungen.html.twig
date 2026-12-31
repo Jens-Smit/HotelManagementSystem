@@ -1,0 +1,17 @@
+{# Die Wohnungen: Karten werden per rooms-Controller aus der API gerendert #}
+<section id="wohnungen" class="py-20 sm:py-24 px-4 sm:px-6 lg:px-10 bg-sand-warm/70" data-controller="rooms">
+    <div class="max-w-7xl mx-auto">
+        <div class="text-center max-w-2xl mx-auto mb-14">
+            <span class="text-xs uppercase tracking-[0.22em] text-olive font-semibold">Gleiche Kategorie · Zwei Charaktere</span>
+            <h2 class="font-serif text-3xl sm:text-4xl lg:text-5xl text-coastal mt-3 mb-4">Unsere Ferienwohnungen</h2>
+            <p id="rooms-intro" class="text-coastal-light">Wird geladen...</p>
+        </div>
+
+        <div id="rooms-container" class="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-10">
+            <div class="col-span-full text-center py-12">
+                <div class="loading-spinner !border-terracotta/30 !border-t-terracotta mx-auto"></div>
+                <p class="text-coastal-light mt-4 text-sm">Ferienwohnungen werden geladen...</p>
+            </div>
+        </div>
+    </div>
+</section>
