@@ -106,21 +106,35 @@ jobs:
         if: matrix.php == '8.2'
         run: php bin/console asset-map:compile --env=test
 
-      - name: Debug E2E server (temporary)
+      - name: Debug E2E browser (temporary)
         if: matrix.php == '8.2'
         env:
           APP_ENV: test
           DATABASE_URL: sqlite:///${{ github.workspace }}/var/test.db
+          PANTHER_CHROME_BINARY: /usr/bin/google-chrome
         run: |
+          cat > /tmp/e2e_debug.php <<'EOT'
+          <?php
+          use Symfony\Component\Panther\Client;
+          require 'vendor/autoload.php';
+          $client = Client::createChromeClient(null, ['--headless', '--no-sandbox']);
+          $client->request('GET', 'http://127.0.0.1:9080/');
+          sleep(8);
+          $html = $client->getCrawler()->filter('body')->html();
+          echo "=== ROOMS CONTAINER ===\n";
+          $rc = $client->getCrawler()->filter('#rooms-container');
+          echo $rc->count() ? $rc->html() : "NOT FOUND\n";
+          echo "=== SCRIPTS ===\n";
+          foreach ($client->getCrawler()->filter('script') as $s) { echo $s->getAttribute('src') ?? '(inline)', "\n"; }
+          echo "=== BROWSER LOG ===\n";
+          try { foreach ($client->getWebDriver()->manage()->getLog('browser') as $e) { echo json_encode($e), "\n"; } } catch (\Throwable $e) { echo 'log err: ', $e->getMessage(), "\n"; }
+          EOT
+          php bin/console doctrine:schema:drop --env=test --force --no-interaction || true
           php bin/console doctrine:schema:create --env=test --no-interaction || true
-          php -S 127.0.0.1:8888 -t public/ >/tmp/server.log 2>&1 &
+          php -S 127.0.0.1:9080 -t public/ >/tmp/server2.log 2>&1 &
           sleep 2
-          echo "=== GET / (status) ==="
-          curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:8888/
-          echo "=== GET /api/rooms ==="
-          curl -s -w "\nHTTP %{http_code}\n" http://127.0.0.1:8888/api/rooms | head -50
-          echo "=== server log ==="
-          tail -30 /tmp/server.log
+          php /tmp/e2e_debug.php 2>&1 | tail -40
+          echo "=== server log ==="; tail -20 /tmp/server2.log
 
       - name: Run Panther E2E tests (browser booking flow)
         if: matrix.php == '8.2'
