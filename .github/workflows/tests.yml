@@ -106,6 +106,22 @@ jobs:
         if: matrix.php == '8.2'
         run: php bin/console asset-map:compile --env=test
 
+      - name: Debug E2E server (temporary)
+        if: matrix.php == '8.2'
+        env:
+          APP_ENV: test
+          DATABASE_URL: sqlite:///${{ github.workspace }}/var/test.db
+        run: |
+          php bin/console doctrine:schema:create --env=test --no-interaction || true
+          php -S 127.0.0.1:8888 -t public/ >/tmp/server.log 2>&1 &
+          sleep 2
+          echo "=== GET / (status) ==="
+          curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:8888/
+          echo "=== GET /api/rooms ==="
+          curl -s -w "\nHTTP %{http_code}\n" http://127.0.0.1:8888/api/rooms | head -50
+          echo "=== server log ==="
+          tail -30 /tmp/server.log
+
       - name: Run Panther E2E tests (browser booking flow)
         if: matrix.php == '8.2'
         env:
